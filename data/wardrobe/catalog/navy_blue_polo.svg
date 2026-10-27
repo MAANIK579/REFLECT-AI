@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="navyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="50%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <filter id="softShadow2" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow2)">
+    <!-- Body -->
+    <path d="M 65 52 L 28 80 L 44 104 L 62 90 L 62 172 L 138 172 L 138 90 L 156 104 L 172 80 L 135 52 C 120 56 80 56 65 52 Z" 
+          fill="url(#navyGrad)" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"/>
+    <!-- Sleeve Ribs -->
+    <path d="M 30 78 L 44 102" stroke="#3b82f6" stroke-width="2" opacity="0.4"/>
+    <path d="M 170 78 L 156 102" stroke="#3b82f6" stroke-width="2" opacity="0.4"/>
+    <!-- Placket -->
+    <rect x="94" y="55" width="12" height="42" fill="#1e293b" rx="2" stroke="#334155" stroke-width="1"/>
+    <!-- Buttons -->
+    <circle cx="100" cy="65" r="2" fill="#f8fafc"/>
+    <circle cx="100" cy="78" r="2" fill="#f8fafc"/>
+    <circle cx="100" cy="90" r="2" fill="#f8fafc"/>
+    <!-- Polo Collar -->
+    <polygon points="100,60 64,52 74,40 100,47" fill="#1e293b" stroke="#38bdf8" stroke-width="0.8"/>
+    <polygon points="100,60 136,52 126,40 100,47" fill="#1e293b" stroke="#38bdf8" stroke-width="0.8"/>
+    <!-- Subtle Chest Emblem -->
+    <circle cx="80" cy="85" r="3" fill="#38bdf8" opacity="0.6"/>
+  </g>
+</svg>

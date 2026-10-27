@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="blackTeeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="40%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <filter id="softShadow3" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow3)">
+    <!-- T-Shirt Shape -->
+    <path d="M 68 46 L 25 76 L 44 102 L 63 88 L 63 172 L 137 172 L 137 88 L 156 102 L 175 76 L 132 46 C 120 52 80 52 68 46 Z" 
+          fill="url(#blackTeeGrad)" stroke="#475569" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- Crew Neck Ribbing -->
+    <path d="M 80 47 C 88 56 112 56 120 47 C 112 52 88 52 80 47 Z" fill="#0f172a" stroke="#64748b" stroke-width="1.2"/>
+    <!-- Subtle sleeve & bottom hem lines -->
+    <line x1="28" y1="80" x2="43" y2="100" stroke="#475569" stroke-width="1" stroke-dasharray="2,2"/>
+    <line x1="172" y1="80" x2="157" y2="100" stroke="#475569" stroke-width="1" stroke-dasharray="2,2"/>
+    <line x1="65" y1="168" x2="135" y2="168" stroke="#475569" stroke-width="1" stroke-dasharray="2,2"/>
+  </g>
+</svg>

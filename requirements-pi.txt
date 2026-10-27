@@ -1,0 +1,10 @@
+# Raspberry Pi-specific dependencies (camera, GPIO, audio hardware, etc.)
+# will be added here as each phase introduces hardware-dependent packages.
+# Kept separate from requirements.txt so Mac development never needs
+# Pi-only packages installed.
+-r requirements.txt
+-r voice_engine/requirements.txt
+pyserial
+piper-tts
+# Optional: install only on devices/platforms with a compatible MediaPipe wheel.
+mediapipe>=0.10.30

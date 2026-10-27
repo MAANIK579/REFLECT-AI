@@ -1,0 +1,18 @@
+[Unit]
+Description=ReflectAI (AAINA) Smart Mirror Service
+After=pipewire.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/reflectai/ReflectAI
+Environment="PATH=/home/reflectai/ReflectAI/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="DISPLAY=:0"
+Environment="WAYLAND_DISPLAY=wayland-0"
+Environment="XDG_RUNTIME_DIR=/run/user/1000"
+ExecStart=/home/reflectai/ReflectAI/start_reflectai.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReflectAI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css?v=mirror-ui-v11" />
+</head>
+<body>
+  <main class="mirror">
+
+    <!-- Left Rail: Time, Greeting, User, System Status -->
+    <aside class="left-rail">
+      <div class="left-top-section">
+        <div class="time" id="time">--:--</div>
+        <div class="date" id="date">Loading date…</div>
+        <div class="greeting" id="greeting">Good day.</div>
+        <div class="user-row">
+          <div class="user-name" id="user-name">—</div>
+          <div class="grooming-pill" id="grooming-pill" style="display: none;">✨ Well-Groomed</div>
+        </div>
+      </div>
+
+      <!-- Left Bottom: ESP32 Hardware & Environmental Sensor Readings -->
+      <div class="left-bottom-section" id="esp32-section">
+        <div class="esp32-card">
+          <div class="esp32-card-header">
+            <span class="region-label">ESP32 Sensors</span>
+            <div class="esp32-status-pill">
+              <span class="status-dot" id="esp32-dot"></span>
+              <span id="esp32-status">ESP32: Online</span>
+            </div>
+          </div>
+          <div class="esp32-readings-body" id="sensor-readings">
+            <div class="esp32-reading-row">
+              <span class="esp32-metric-label">Indoor Climate</span>
+              <span class="esp32-metric-val" id="sensor-temp-hum">--°C · --%</span>
+            </div>
+            <div class="esp32-reading-row">
+              <span class="esp32-metric-label">Room Ambience</span>
+              <span class="esp32-metric-val" id="sensor-light-motion">DARK · STILL</span>
+            </div>
+          </div>
+        </div>
+        <!-- Hidden camera elements to preserve JS bindings -->
+        <span id="camera-dot" style="display: none;"></span>
+        <span id="camera-status" style="display: none;"></span>
+      </div>
+    </aside>
+
+    <!-- Center Rail: Currently Wearing & Today's Outfit -->
+    <section class="center-rail" id="center-rail">
+      <div class="outfit-slot" id="outfit-slot">
+        <div class="outfit-header">
+          <span class="region-label">Today's Outfit</span>
+          <span class="stylist-live-pill" id="stylist-live-pill" style="display: none;">👁️ Wearing: —</span>
+        </div>
+        <div class="outfit-items" id="outfit-items">
+          <div class="calendar-loading">Loading outfit…</div>
+        </div>
+        <div id="outfit-styling-advice" class="outfit-advice-text" style="display: none;"></div>
+      </div>
+    </section>
+
+    <!-- Top-center: Voice Concierge & Assistant Overlay -->
+    <section class="region top-center" id="voice-overlay" style="display: none;">
+      <div class="voice-hud-card">
+        <div class="voice-hud-header">
+          <div class="voice-badge">
+            <span class="voice-badge-icon">🎙️</span>
+            <span class="voice-badge-title" id="voice-badge-title">ReflectAI Concierge</span>
+          </div>
+          <div class="soundwave" id="soundwave-bars">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+          </div>
+        </div>
+        <div class="voice-indicator">
+          <span class="voice-dot" id="voice-dot"></span>
+          <span id="voice-state-text">Briefing in progress...</span>
+        </div>
+        <div class="voice-transcript" id="voice-transcript"></div>
+        <div class="voice-reply" id="voice-reply"></div>
+      </div>
+    </section>
+
+    <!-- Bottom-right: privacy indicator (always visible, per spec priority) -->
+    <section class="region bottom-right" id="privacy-banner" style="display: none;">
+      <div class="privacy-title">Privacy mode</div>
+      <div class="privacy-subtitle">Camera and AI processing paused.</div>
+    </section>
+
+    <!-- Right Side Rail: Weather + Phone-Style Mini Calendar -->
+    <aside class="right-rail">
+      <!-- Top-right: Weather widget -->
+      <section class="weather-slot" id="weather-slot">
+        <div class="weather-main">
+          <span class="weather-temp" id="weather-temp">--°</span>
+          <span class="weather-icon" id="weather-icon">--</span>
+        </div>
+        <div class="weather-condition" id="weather-condition">Loading weather…</div>
+        <div class="weather-details" id="weather-details">
+          <span id="weather-range">H: --° L: --°</span>
+          <span class="weather-bullet">·</span>
+          <span id="weather-city">Mohali, Punjab</span>
+        </div>
+        <div class="indoor-climate" id="indoor-climate" style="display: none;">
+          <span class="indoor-label">Room</span>
+          <span class="indoor-temp" id="indoor-temp">--°C</span>
+          <span class="weather-bullet">·</span>
+          <span class="indoor-hum" id="indoor-hum">--% Hum</span>
+        </div>
+      </section>
+
+      <!-- Today's Schedule & Monthly Calendar widget -->
+      <section class="calendar-slot" id="calendar-slot">
+        <div class="mini-calendar-card">
+          <!-- Monthly grid navigation & calendar header -->
+          <div class="cal-header">
+            <div class="cal-title-wrap">
+              <span class="cal-month" id="cal-month-name">October</span>
+              <span class="cal-year" id="cal-year-num">2026</span>
+            </div>
+            <div class="cal-nav">
+              <button type="button" class="cal-nav-btn" onclick="prevMonth()" title="Previous month">‹</button>
+              <button type="button" class="cal-today-pill" onclick="goToToday()" title="Current month">Today</button>
+              <button type="button" class="cal-nav-btn" onclick="nextMonth()" title="Next month">›</button>
+            </div>
+          </div>
+          <div class="cal-weekdays">
+            <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+          </div>
+          <div class="cal-days-grid" id="cal-days-grid"></div>
+
+          <!-- Daily Agenda section for selected day -->
+          <div class="cal-agenda-bar">
+            <span class="cal-agenda-label" id="cal-agenda-label">Today's Schedule</span>
+            <button id="add-schedule-btn" onclick="openScheduleModal()" title="Add Event">
+              <span>+</span> Feed Event
+            </button>
+          </div>
+          <div class="calendar-events" id="calendar-events">
+            <div class="calendar-loading">Loading schedule…</div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- QR Registration Overlay (shown when unknown face detected or QR button tapped) -->
+    <section id="qr-register-overlay" style="display: none;">
+      <div class="qr-card" style="position: relative;">
+        <button onclick="closeQrModal()" style="position: absolute; top: 16px; right: 20px; background: none; border: none; color: #888; font-size: 1.5rem; cursor: pointer; line-height: 1;">&times;</button>
+        <div class="qr-icon">📱</div>
+        <div class="qr-title">New here? Register your face!</div>
+        <div class="qr-subtitle">Scan with your phone to set up your profile</div>
+        <div id="qr-code-container" class="qr-code-box"></div>
+        <div class="qr-timer">Disappears in <span id="qr-countdown">30</span>s</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Wardrobe & Clothing Gallery Modal -->
+  <div id="wardrobe-view-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 999; align-items: center; justify-content: center;">
+    <div style="background: #141417; border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; padding: 22px; max-width: 580px; width: 92%; max-height: 85vh; display: flex; flex-direction: column; color: #fff; box-shadow: 0 25px 50px rgba(0,0,0,0.7);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.2rem;">👗</span>
+          <span style="font-weight: 600; font-size: 1.1rem;" id="wardrobe-modal-title">My Wardrobe</span>
+          <span id="wardrobe-count-badge" style="font-size: 0.72rem; background: rgba(168,85,247,0.2); border: 1px solid rgba(168,85,247,0.4); color: #c084fc; padding: 2px 7px; border-radius: 10px;">0 items</span>
+        </div>
+        <button onclick="closeWardrobeModal()" style="background: none; border: none; color: #888; font-size: 1.4rem; cursor: pointer; line-height: 1;">&times;</button>
+      </div>
+
+      <!-- Category Filter Tabs -->
+      <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <button class="voice-chip active-tab" onclick="filterWardrobeCategory('all', this)" id="tab-wardrobe-all" style="background: rgba(192,132,252,0.2); border-color: #c084fc; color: #fff;">All</button>
+        <button class="voice-chip" onclick="filterWardrobeCategory('top', this)">👕 Tops</button>
+        <button class="voice-chip" onclick="filterWardrobeCategory('bottom', this)">👖 Bottoms</button>
+        <button class="voice-chip" onclick="filterWardrobeCategory('outerwear', this)">🧥 Outerwear</button>
+        <button class="voice-chip" onclick="filterWardrobeCategory('footwear', this)">👞 Shoes</button>
+      </div>
+
+      <!-- Items Grid -->
+      <div id="wardrobe-items-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 10px; overflow-y: auto; max-height: 48vh; padding-right: 4px;">
+        <div style="color: #94a3b8; font-size: 0.85rem; padding: 20px 0; text-align: center; grid-column: 1 / -1;">Loading clothes...</div>
+      </div>
+
+      <!-- Bottom controls: Quick Add & Mobile sync -->
+      <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <span style="font-size: 0.75rem; color: #94a3b8;">Add new clothes via camera on phone at <a href="/app" style="color: #38bdf8; text-decoration: none;">/wardrobe</a></span>
+        <button onclick="refreshWardrobeModal()" style="cursor: pointer; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; border-radius: 8px; padding: 4px 10px; font-size: 0.75rem;">↻ Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feed Daily Schedule Modal -->
+  <div id="schedule-add-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 999; align-items: center; justify-content: center;">
+    <div style="background: #141417; border: 1px solid rgba(255,255,255,0.15); border-radius: 16px; padding: 22px; max-width: 440px; width: 90%; max-height: 90vh; overflow-y: auto; color: #fff; box-shadow: 0 20px 40px rgba(0,0,0,0.6);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.05rem;">
+          <span style="color: #f59e0b;">📅</span> Feed Daily Schedule
+        </div>
+        <button onclick="closeScheduleModal()" style="background: none; border: none; color: #888; font-size: 1.3rem; cursor: pointer; line-height: 1;">&times;</button>
+      </div>
+      <p style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 12px;">
+        Add your events, classes, or meetings for today. They will display on your mirror's schedule widget.
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
+        <input type="text" id="schedule-title-input" placeholder="Event title (e.g. AI Project Presentation, Gym)" style="background: #1e1e24; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 0.88rem; outline: none;" onkeydown="if(event.key==='Enter') submitScheduleEvent()" />
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="schedule-time-input" placeholder="Time (e.g. 10:30 AM, 02:00 PM)" style="flex: 1; background: #1e1e24; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 0.88rem; outline: none;" onkeydown="if(event.key==='Enter') submitScheduleEvent()" />
+          <button onclick="submitScheduleEvent()" id="schedule-submit-btn" style="background: #f59e0b; color: #000; font-weight: 600; border: none; border-radius: 8px; padding: 0 18px; cursor: pointer; font-size: 0.88rem;">Add</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+        <button class="voice-chip" onclick="quickSchedule('Lecture / Class', '09:30 AM')">09:30 AM · Class</button>
+        <button class="voice-chip" onclick="quickSchedule('Team Meeting', '11:00 AM')">11:00 AM · Meeting</button>
+        <button class="voice-chip" onclick="quickSchedule('Lunch & Break', '01:00 PM')">01:00 PM · Lunch</button>
+        <button class="voice-chip" onclick="quickSchedule('Project Work', '03:30 PM')">03:30 PM · Project</button>
+        <button class="voice-chip" onclick="quickSchedule('Gym / Workout', '06:00 PM')">06:00 PM · Gym</button>
+      </div>
+      <div id="schedule-modal-response" style="display: none; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: 8px; padding: 10px; font-size: 0.82rem; line-height: 1.4; color: #fef3c7;">
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Assistant Interactive Modal -->
+  <div id="voice-ask-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 999; align-items: center; justify-content: center;">
+    <div style="background: #141417; border: 1px solid rgba(255,255,255,0.15); border-radius: 16px; padding: 22px; max-width: 440px; width: 90%; color: #fff; box-shadow: 0 20px 40px rgba(0,0,0,0.6);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.05rem;">
+          <span style="color: #f59e0b;">🎙️</span> Voice Assistant
+        </div>
+        <button onclick="closeVoiceModal()" style="background: none; border: none; color: #888; font-size: 1.3rem; cursor: pointer; line-height: 1;">&times;</button>
+      </div>
+      <p style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 12px;">
+        Ask anything about your profile, wardrobe, outfit recommendations, reminders, room temperature, or system settings:
+      </p>
+      <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+        <input type="text" id="voice-ask-input" placeholder="e.g. What clothes do I have?" style="flex: 1; background: #1e1e24; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 0.88rem; outline: none;" onkeydown="if(event.key==='Enter') submitVoiceQuery()" />
+        <button onclick="submitVoiceQuery()" id="voice-ask-submit" style="background: #f59e0b; color: #000; font-weight: 600; border: none; border-radius: 8px; padding: 0 16px; cursor: pointer; font-size: 0.88rem;">Ask</button>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+        <button class="voice-chip" onclick="quickAsk('Who am I?')">Who am I?</button>
+        <button class="voice-chip" onclick="quickAsk('What are my reminders?')">Reminders</button>
+        <button class="voice-chip" onclick="quickAsk('What is my schedule?')">My Schedule</button>
+        <button class="voice-chip" onclick="quickAsk('What clothes do I have?')">Wardrobe</button>
+        <button class="voice-chip" onclick="quickAsk('What should I wear today?')">Outfit</button>
+        <button class="voice-chip" onclick="quickAsk('What is the room temperature?')">Room Temp</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0; font-size:0.78rem; color:#cbd5e1;">
+        <label for="voice-language-mode">Reply language</label>
+        <select id="voice-language-mode" onchange="saveVoiceLanguageMode(this.value)" style="background:#1e1e24;color:#fff;border:1px solid #444;border-radius:6px;padding:6px;">
+          <option value="english">English only</option>
+          <option value="auto">Match question</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:5px;"><input id="voice-history-enabled" type="checkbox" onchange="setVoiceHistoryEnabled(this.checked)" checked /> Save history</label>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button class="voice-chip" onclick="reportLatestVoiceReply()">⚑ Report wrong reply</button>
+        <button class="voice-chip" onclick="clearVoiceHistory()">Clear history</button>
+      </div>
+      <div id="voice-history" style="max-height:150px;overflow:auto;margin:8px 0 12px;font-size:0.78rem;color:#cbd5e1;"></div>
+      <div id="voice-modal-response" style="display: none; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: 8px; padding: 12px; font-size: 0.85rem; line-height: 1.4; color: #fef3c7;">
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Camera Preview (Bottom-Right Widget) -->
+  <aside id="camera-preview-widget" class="camera-preview-container" aria-label="Live Camera Feed">
+    <div class="camera-preview-header">
+      <div class="camera-preview-badge">
+        <span class="camera-preview-dot"></span>
+        <span class="camera-preview-label">LIVE CAM</span>
+      </div>
+      <button class="camera-preview-btn" id="camera-preview-toggle" onclick="toggleCameraPreview(event)" title="Toggle Camera Preview">−</button>
+    </div>
+    <div class="camera-preview-body" id="camera-preview-body">
+      <canvas id="camera-preview-canvas" width="320" height="240" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:0 0 14px 14px;"></canvas>
+    </div>
+  </aside>
+
+  <script src="/assets/qrcode.min.js"></script>
+  <script src="/assets/script.js?v=mirror-ui-v12"></script>
+</body>
+</html>

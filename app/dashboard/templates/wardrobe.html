@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ReflectAI — Mirror Companion & Wardrobe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07070a;
+      --bg-surface: #101016;
+      --bg-surface-elevated: #181822;
+      --bg-card: rgba(22, 22, 32, 0.72);
+      --bg-glass: rgba(18, 18, 26, 0.78);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --border-glow: rgba(245, 158, 11, 0.4);
+      --primary: #f59e0b;
+      --primary-light: #fbbf24;
+      --primary-glow: rgba(245, 158, 11, 0.28);
+      --primary-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.25);
+      --accent-emerald: #10b981;
+      --accent-emerald-glow: rgba(16, 185, 129, 0.25);
+      --danger: #ef4444;
+      --danger-glow: rgba(239, 68, 68, 0.25);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --smooth: cubic-bezier(0.16, 1, 0.3, 1);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    /* Ambient Lighting Mesh */
+    .ambient-glow-1 {
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 480px;
+      height: 380px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.16) 0%, rgba(217, 119, 6, 0.04) 50%, transparent 75%);
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(40px);
+    }
+
+    .ambient-glow-2 {
+      position: fixed;
+      bottom: 60px;
+      right: -80px;
+      width: 320px;
+      height: 320px;
+      background: radial-gradient(circle, rgba(6, 182, 212, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(50px);
+    }
+
+    /* Tactile Spring Motion Utility */
+    .btn-spring {
+      transition: transform 0.38s var(--spring), box-shadow 0.25s ease, background 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+    }
+    .btn-spring:active {
+      transform: scale(0.93) translateY(1px);
+    }
+
+    /* Toast system */
+    #toast-container {
+      position: fixed;
+      top: calc(var(--safe-top) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: 90%;
+      max-width: 400px;
+    }
+    .toast {
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      background: rgba(18, 18, 26, 0.95);
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(-12px) scale(0.96);
+      transition: all 0.35s var(--spring);
+      pointer-events: auto;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .toast.success { border-color: rgba(16, 185, 129, 0.5); }
+    .toast.error { border-color: rgba(239, 68, 68, 0.5); }
+    .toast.info { border-color: rgba(6, 182, 212, 0.5); }
+
+    /* ============================================================
+       GATE SCREEN (AUTHENTICATION & ACTIVE USER RESUME)
+       ============================================================ */
+    .gate-container {
+      position: relative;
+      z-index: 1;
+      max-width: 460px;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 24px) 20px 40px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: opacity 0.4s ease, transform 0.4s var(--smooth);
+    }
+    .gate-container.hidden {
+      display: none;
+    }
+
+    .brand-hero {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary-light);
+      margin-bottom: 12px;
+    }
+    .brand-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #fff;
+    }
+    .brand-title span {
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-subtitle {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* One-tap active user resume card */
+    .resume-active-card {
+      display: none;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(20, 20, 30, 0.85) 100%);
+      border: 1px solid var(--border-glow);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(245, 158, 11, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+    .resume-active-card.show {
+      display: block;
+      animation: springPulse 0.5s var(--spring);
+    }
+    @keyframes springPulse {
+      0% { opacity: 0; transform: translateY(12px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .resume-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--primary-light);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 10px var(--primary);
+      animation: dotPulse 1.6s infinite ease-in-out;
+    }
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.5; }
+    }
+    .resume-user-flex {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .resume-avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--primary);
+      box-shadow: 0 0 14px var(--primary-glow);
+      background: var(--bg-surface-elevated);
+    }
+    .resume-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .resume-hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .btn-resume-submit {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: var(--radius-md);
+      background: var(--primary-gradient);
+      color: #000;
+      font-weight: 700;
+      font-size: 0.92rem;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px var(--primary-glow);
+    }
+
+    /* Gate Card (Face & Manual Login) */
+    .gate-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .face-scanner-hero {
+      text-align: center;
+      padding: 24px 16px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-lg);
+      margin-bottom: 20px;
+      position: relative;
+      cursor: pointer;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+    .face-scanner-hero:hover {
+      border-color: var(--border-glow);
+      background: rgba(245, 158, 11, 0.04);
+    }
+    .face-avatar-ring {
+      width: 86px;
+      height: 86px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(6, 182, 212, 0.2) 100%);
+      border: 2px solid var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 24px var(--primary-glow);
+      position: relative;
+    }
+    .face-avatar-ring svg {
+      width: 38px;
+      height: 38px;
+      fill: none;
+      stroke: var(--primary-light);
+      stroke-width: 2;
+    }
+    .face-prompt-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .face-prompt-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      color: var(--text-dim);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .gate-users-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .gate-user-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.86rem;
+      text-align: left;
+    }
+    .gate-user-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-strong);
+    }
+    .gate-user-btn img {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #222;
+    }
+
+    .btn-guest-login {
+      width: 100%;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .btn-guest-login:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* ============================================================
+       COMPANION MAIN APPLICATION (AUTHENTICATED)
+       ============================================================ */
+    .app-container {
+      position: relative;
+      z-index: 1;
+      max-width: 580px;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 94px);
+      min-height: 100vh;
+      display: none;
+    }
+    .app-container.show {
+      display: block;
+      animation: fadeIn 0.35s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Sticky App Header */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding: 8px 4px;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-logo-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--primary-gradient);
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-family: 'Space Grotesk', sans-serif;
+      box-shadow: 0 4px 12px var(--primary-glow);
+    }
+    .header-title-box h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .header-title-box span {
+      font-size: 0.72rem;
+      color: var(--accent-emerald);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .user-profile-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px 5px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+    }
+    .user-profile-pill img {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--primary);
+    }
+    .user-profile-pill span {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    .btn-icon-soft {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-icon-soft:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .btn-icon-soft svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+
+    /* Live Telemetry Ribbon */
+    .telemetry-ribbon {
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .telemetry-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .telemetry-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+    .telemetry-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .telemetry-val.wearing-val {
+      color: var(--primary-light);
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .telemetry-divider {
+      width: 1px;
+      height: 28px;
+      background: var(--border-subtle);
+    }
+
+    /* Tab Content Views */
+    .tab-view {
+      display: none;
+    }
+    .tab-view.active {
+      display: block;
+      animation: viewSlide 0.3s var(--smooth);
+    }
+    @keyframes viewSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ============================================================
+       TAB 1: WARDROBE CLOSET
+       ============================================================ */
+    .filter-scroll-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 14px 2px;
+      scrollbar-width: none;
+    }
+    .filter-scroll-row::-webkit-scrollbar { display: none; }
+
+    .filter-chip {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .filter-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #000;
+      font-weight: 700;
+      box-shadow: 0 4px 14px var(--primary-glow);
+    }
+
+    .wardrobe-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 4px;
+    }
+    @media (min-width: 480px) {
+      .wardrobe-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .garment-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: transform 0.3s var(--spring), border-color 0.2s ease, box-shadow 0.3s ease;
+    }
+    .garment-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+    .garment-img-box {
+      width: 100%;
+      height: 140px;
+      background: radial-gradient(circle at center, #1e2230 0%, #0d0f17 100%);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .garment-img-box img {
+      max-width: 88%;
+      max-height: 88%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.55));
+      transition: transform 0.4s ease;
+    }
+    .garment-card:hover .garment-img-box img {
+      transform: scale(1.08);
+    }
+    .garment-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      color: #fff;
+    }
+    .garment-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .garment-name {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .garment-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .garment-color-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+    .garment-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .btn-laundry {
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .btn-laundry.in-laundry {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+    }
+    .btn-del-item {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      padding: 4px;
+      cursor: pointer;
+    }
+    .btn-del-item:hover { color: var(--danger); }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--text-muted);
+    }
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      stroke: var(--text-dim);
+      margin-bottom: 12px;
+    }
+
+    /* ============================================================
+       TAB 2: AI SCANNER
+       ============================================================ */
+    .scan-hero-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 32px 20px;
+      text-align: center;
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .scan-orb-btn {
+      width: 110px;
+      height: 110px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(6, 182, 212, 0.15) 100%);
+      border: 2px dashed var(--primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 0 30px var(--primary-glow);
+      cursor: pointer;
+      position: relative;
+    }
+    .scan-orb-btn svg {
+      width: 38px;
+      height: 38px;
+      stroke: var(--primary-light);
+      fill: none;
+      stroke-width: 2;
+    }
+    .scan-orb-btn span {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .scan-hero-box h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .scan-hero-box p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      max-width: 320px;
+      margin: 6px auto 0;
+    }
+
+    /* Scan Detection Result Drawer */
+    .scan-result-card {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glow);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .scan-result-card.show {
+      display: block;
+      animation: springPulse 0.4s var(--spring);
+    }
+    .scan-preview-img {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+      border: 1px solid var(--border-subtle);
+    }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .form-input, .form-select {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    .form-input:focus, .form-select:focus {
+      border-color: var(--primary);
+    }
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .btn-secondary {
+      flex: 1;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .btn-primary {
+      flex: 2;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--primary-gradient);
+      border: none;
+      color: #000;
+      font-weight: 700;
+      box-shadow: 0 4px 14px var(--primary-glow);
+    }
+
+    /* ============================================================
+       TAB 3: VALET AI CONCIERGE ASSISTANT
+       ============================================================ */
+    .valet-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .valet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .valet-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--accent-emerald);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .valet-history-box {
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
+      margin-bottom: 16px;
+    }
+    .valet-bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      line-height: 1.4;
+      max-width: 88%;
+    }
+    .valet-bubble.user {
+      align-self: flex-end;
+      background: var(--primary-gradient);
+      color: #000;
+      font-weight: 600;
+      border-bottom-right-radius: 4px;
+    }
+    .valet-bubble.valet {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: #fff;
+      border-bottom-left-radius: 4px;
+    }
+
+    .quick-queries-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .quick-queries-row::-webkit-scrollbar { display: none; }
+    .quick-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .quick-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .valet-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .valet-input {
+      flex: 1;
+      padding: 12px 16px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .valet-input:focus { border-color: var(--primary); }
+    .btn-send-valet {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      background: var(--primary-gradient);
+      border: none;
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .btn-send-valet svg {
+      width: 20px;
+      height: 20px;
+      stroke: #000;
+      fill: none;
+      stroke-width: 2;
+    }
+
+    /* Speaker toggle */
+    .speaker-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ============================================================
+       TAB 4: REMOTE & TELEMETRY
+       ============================================================ */
+    .remote-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .remote-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-title-group svg {
+      width: 20px;
+      height: 20px;
+      stroke: var(--primary-light);
+    }
+    .card-title-group h3 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    /* Live Mirror Camera Stream PIP */
+    .camera-pip-box {
+      width: 100%;
+      height: 240px;
+      background: #000;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .camera-pip-stream {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* mirror view */
+    }
+    .camera-pip-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Privacy Toggle Switch */
+    .toggle-flex {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #333;
+      transition: 0.3s var(--smooth);
+      border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.3s var(--smooth);
+      border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--primary); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* Mirror Briefing Controls */
+    .briefing-actions-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn-briefing {
+      flex: 1;
+      padding: 11px;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: #fff;
+    }
+    .btn-briefing.play {
+      background: var(--primary-gradient);
+      color: #000;
+      border: none;
+    }
+
+    /* ============================================================
+       LIQUID FLOATING NAVIGATION DOCK
+       ============================================================ */
+    .liquid-dock-wrap {
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      pointer-events: none;
+    }
+    .liquid-dock {
+      pointer-events: auto;
+      background: var(--bg-glass);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 1px 1px rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+    .dock-pill-indicator {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 6px;
+      width: calc((100% - 12px) / 4);
+      background: var(--primary-gradient);
+      border-radius: 999px;
+      transition: transform 0.35s var(--spring);
+      box-shadow: 0 4px 14px var(--primary-glow);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .dock-btn {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      padding: 10px 0;
+      background: transparent;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.25s ease;
+    }
+    .dock-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      transition: transform 0.3s var(--spring);
+    }
+    .dock-btn span {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .dock-btn.active {
+      color: #000;
+    }
+    .dock-btn.active svg {
+      transform: scale(1.1);
+    }
+  </style>
+</head>
+<body>
+  <!-- Ambient background mesh glow -->
+  <div class="ambient-glow-1"></div>
+  <div class="ambient-glow-2"></div>
+
+  <!-- Global Toast Alerts -->
+  <div id="toast-container"></div>
+
+  <!-- ============================================================
+       STAGE 1: GATE / SIGN-IN
+       ============================================================ -->
+  <div class="gate-container" id="gate-screen">
+    <div class="brand-hero">
+      <div class="brand-pill">
+        <span class="pulse-dot"></span>
+        Companion Node
+      </div>
+      <h1 class="brand-title">Reflect<span>AI</span></h1>
+      <p class="brand-subtitle">Smart Wardrobe & Ambient Mirror Valet</p>
+    </div>
+
+    <!-- One-Tap Active User Resume Card -->
+    <div class="resume-active-card btn-spring" id="resume-active-card" onclick="resumeActiveMirrorUser()">
+      <div class="resume-card-top">
+        <span class="live-badge"><span class="pulse-dot"></span> Active at Mirror</span>
+        <span style="font-size: 0.74rem; color: var(--primary-light);">Tap to sync &rarr;</span>
+      </div>
+      <div class="resume-user-flex">
+        <img class="resume-avatar" id="resume-avatar-img" src="/avatar/guest" alt="Active User" />
+        <div>
+          <div class="resume-name" id="resume-user-name">Maanik</div>
+          <div class="resume-hint" id="resume-user-hint">Face identified in front of mirror</div>
+        </div>
+      </div>
+      <button class="btn-resume-submit btn-spring" type="button">
+        Resume as <span id="resume-btn-label">Maanik</span>
+      </button>
+    </div>
+
+    <!-- Face & Profile Selection Card -->
+    <div class="gate-card">
+      <div class="face-scanner-hero btn-spring" onclick="triggerFaceLogin()">
+        <div class="face-avatar-ring">
+          <svg viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m0 6v4a2 2 0 0 0 2 2h4m6 0h4a2 2 0 0 0 2-2v-4m0-6V5a2 2 0 0 0-2-2h-4"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div class="face-prompt-title">Scan Face to Unlock</div>
+        <div class="face-prompt-sub">Instant biometric authentication via camera</div>
+      </div>
+
+      <input type="file" accept="image/*" capture="user" id="face-login-input" style="display: none;" />
+
+      <div class="divider">or select profile</div>
+
+      <div class="gate-users-grid" id="gate-users-grid">
+        <!-- Dynamically populated profiles -->
+      </div>
+
+      <button class="btn-guest-login btn-spring" onclick="loginAsUser('guest', 'Guest')">
+        Continue as Guest
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       STAGE 2: COMPANION APP
+       ============================================================ -->
+  <div class="app-container" id="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="header-logo-badge">R</div>
+        <div class="header-title-box">
+          <h1>ReflectAI</h1>
+          <span id="mirror-status-indicator">
+            <span class="pulse-dot" style="background: var(--accent-emerald);"></span> Connected
+          </span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="user-profile-pill">
+          <img id="nav-user-avatar" src="/avatar/guest" alt="Avatar" />
+          <span id="nav-user-name">Guest</span>
+        </div>
+        <button class="btn-icon-soft btn-spring" onclick="logoutToGate()" title="Switch User">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Glanceable Mirror Telemetry Ribbon -->
+    <div class="telemetry-ribbon">
+      <div class="telemetry-item">
+        <span class="telemetry-label">Wearing</span>
+        <span class="telemetry-val wearing-val" id="tele-wearing">Detecting...</span>
+      </div>
+      <div class="telemetry-divider"></div>
+      <div class="telemetry-item">
+        <span class="telemetry-label">Room Temp</span>
+        <span class="telemetry-val" id="tele-temp">--°C</span>
+      </div>
+      <div class="telemetry-divider"></div>
+      <div class="telemetry-item">
+        <span class="telemetry-label">Humidity</span>
+        <span class="telemetry-val" id="tele-hum">--%</span>
+      </div>
+    </div>
+
+    <!-- ==========================================================
+         TAB VIEW 1: CLOSET
+         ========================================================== -->
+    <div class="tab-view active" id="view-closet">
+      <div class="filter-scroll-row">
+        <button class="filter-chip active btn-spring" data-cat="all" onclick="filterCategory('all', this)">All Items</button>
+        <button class="filter-chip btn-spring" data-cat="top" onclick="filterCategory('top', this)">Tops</button>
+        <button class="filter-chip btn-spring" data-cat="bottom" onclick="filterCategory('bottom', this)">Bottoms</button>
+        <button class="filter-chip btn-spring" data-cat="footwear" onclick="filterCategory('footwear', this)">Footwear</button>
+        <button class="filter-chip btn-spring" data-cat="outerwear" onclick="filterCategory('outerwear', this)">Outerwear</button>
+        <button class="filter-chip btn-spring" data-cat="accessory" onclick="filterCategory('accessory', this)">Accessories</button>
+      </div>
+
+      <div class="wardrobe-grid" id="wardrobe-grid">
+        <!-- Rendered items -->
+      </div>
+    </div>
+
+    <!-- ==========================================================
+         TAB VIEW 2: AI SCANNER
+         ========================================================== -->
+    <div class="tab-view" id="view-scan">
+      <div class="scan-hero-box">
+        <div class="scan-orb-btn btn-spring" onclick="triggerGarmentScan()">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>Capture</span>
+        </div>
+        <h3>AI Wardrobe Scanner</h3>
+        <p>Snap a garment. ReflectAI automatically detects color palette, type, and seasonal suitability.</p>
+      </div>
+
+      <input type="file" accept="image/*" capture="environment" id="scan-file-input" style="display: none;" />
+
+      <!-- Detection / Save Drawer -->
+      <div class="scan-result-card" id="scan-result-card">
+        <img class="scan-preview-img" id="scan-preview-img" src="" alt="Captured Garment" />
+        
+        <div class="form-group">
+          <label class="form-label">Garment Name</label>
+          <input type="text" class="form-input" id="garment-name" placeholder="e.g. Navy Blue Cotton Shirt" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-select" id="garment-category">
+            <option value="top">Top</option>
+            <option value="bottom">Bottom</option>
+            <option value="footwear">Footwear</option>
+            <option value="outerwear">Outerwear</option>
+            <option value="accessory">Accessory</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Detected Color</label>
+          <input type="text" class="form-input" id="garment-color" placeholder="e.g. Navy Blue" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Weather Suitability</label>
+          <select class="form-select" id="garment-weather">
+            <option value="any">All Seasons</option>
+            <option value="hot">Warm / Hot (Summer)</option>
+            <option value="cool">Cool / Mild</option>
+            <option value="cold">Cold (Winter)</option>
+            <option value="rain">Rainy Weather</option>
+          </select>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-secondary btn-spring" onclick="cancelGarmentScan()">Discard</button>
+          <button class="btn-primary btn-spring" id="btn-save-garment" onclick="saveGarmentToWardrobe()">Save Garment</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================================
+         TAB VIEW 3: VALET AI CONCIERGE
+         ========================================================== -->
+    <div class="tab-view" id="view-valet">
+      <div class="valet-card">
+        <div class="valet-header">
+          <div class="card-title-group">
+            <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <h3>Mirror Valet Concierge</h3>
+          </div>
+          <span class="valet-status-pill">Ready</span>
+        </div>
+
+        <div class="valet-history-box" id="valet-history-box">
+          <div class="valet-bubble valet">
+            Good day! I am your ambient mirror assistant. You can ask for outfit recommendations, check your daily agenda, or control mirror functions right here.
+          </div>
+        </div>
+
+        <div class="quick-queries-row">
+          <button class="quick-btn btn-spring" onclick="sendQuickQuery('What should I wear today?')">What should I wear?</button>
+          <button class="quick-btn btn-spring" onclick="sendQuickQuery('What is on my schedule today?')">My Schedule</button>
+          <button class="quick-btn btn-spring" onclick="sendQuickQuery('What is the room temperature?')">Room Temp</button>
+          <button class="quick-btn btn-spring" onclick="sendQuickQuery('Give me my morning briefing')">Morning Briefing</button>
+        </div>
+
+        <div class="valet-input-row">
+          <input type="text" class="valet-input" id="valet-text-input" placeholder="Ask your mirror assistant..." onkeydown="handleValetKey(event)" />
+          <button class="btn-send-valet btn-spring" onclick="submitValetQuery()">
+            <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+
+        <div class="speaker-toggle-row">
+          <span>Speak response aloud on Mirror Speaker</span>
+          <label class="switch">
+            <input type="checkbox" id="valet-speak-mirror" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================================
+         TAB VIEW 4: REMOTE & TELEMETRY
+         ========================================================== -->
+    <div class="tab-view" id="view-remote">
+      <!-- Camera Preview Box -->
+      <div class="remote-card">
+        <div class="remote-card-header">
+          <div class="card-title-group">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <h3>Live Mirror Feed</h3>
+          </div>
+          <button class="btn-icon-soft btn-spring" onclick="toggleCameraPIP()" title="Toggle Camera">
+            <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="camera-pip-box" id="camera-pip-box">
+          <span class="camera-pip-badge"><span class="pulse-dot"></span> Picamera2</span>
+          <canvas class="camera-pip-stream" id="camera-pip-canvas" width="320" height="240" style="width:100%;height:100%;object-fit:cover;display:block;"></canvas>
+        </div>
+      </div>
+
+      <!-- Privacy & Controls -->
+      <div class="remote-card">
+        <div class="remote-card-header">
+          <div class="card-title-group">
+            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <h3>Privacy Mode</h3>
+          </div>
+        </div>
+        <div class="toggle-flex">
+          <div>
+            <div style="font-size: 0.88rem; font-weight: 700;">Mirror Privacy Blinds</div>
+            <div style="font-size: 0.76rem; color: var(--text-muted);">Mask camera & hide private dashboard cards</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="remote-privacy-toggle" onchange="togglePrivacy(this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Audio Briefing Playback -->
+      <div class="remote-card">
+        <div class="remote-card-header">
+          <div class="card-title-group">
+            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <h3>Voice Briefing Control</h3>
+          </div>
+        </div>
+        <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px;">
+          Trigger or interrupt the daily morning briefing synthesised by Piper TTS on the mirror speaker.
+        </div>
+        <div class="briefing-actions-row">
+          <button class="btn-briefing play btn-spring" onclick="playVoiceBriefing()">
+            <svg style="width: 16px; height: 16px; fill: currentColor;" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Play Briefing
+          </button>
+          <button class="btn-briefing btn-spring" onclick="stopVoiceBriefing()">
+            <svg style="width: 16px; height: 16px; fill: currentColor;" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            Stop Audio
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       FLOATING LIQUID DOCK
+       ============================================================ -->
+  <div class="liquid-dock-wrap" id="liquid-dock-wrap" style="display: none;">
+    <div class="liquid-dock">
+      <div class="dock-pill-indicator" id="dock-pill"></div>
+      <button class="dock-btn active btn-spring" data-tab="closet" onclick="switchTab('closet', 0)">
+        <svg viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+        <span>Closet</span>
+      </button>
+      <button class="dock-btn btn-spring" data-tab="scan" onclick="switchTab('scan', 1)">
+        <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>Scan</span>
+      </button>
+      <button class="dock-btn btn-spring" data-tab="valet" onclick="switchTab('valet', 2)">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Valet</span>
+      </button>
+      <button class="dock-btn btn-spring" data-tab="remote" onclick="switchTab('remote', 3)">
+        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span>Remote</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       APPLICATION STATE & CONTROLLER
+       ============================================================ */
+    let activeUserId = localStorage.getItem('reflectai_active_user') || null;
+    let activeUserName = localStorage.getItem('reflectai_user_name') || 'User';
+    let wardrobeCache = [];
+    let currentFilter = 'all';
+    let pollingInterval = null;
+    let mirrorActiveUser = null;
+    let pendingScanFile = null;
+
+    // Toast alert helper
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerText = msg;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 400);
+      }, 3500);
+    }
+
+    // Initialize on window load
+    window.addEventListener('DOMContentLoaded', async () => {
+      await checkMirrorStatus();
+      await loadRegisteredUsers();
+      if (activeUserId) {
+        showAppScreen();
+      } else {
+        showGateScreen();
+      }
+      startPolling();
+    });
+
+    /* ============================================================
+       AUTHENTICATION & GATE CONTROLLER
+       ============================================================ */
+    function showGateScreen() {
+      document.getElementById('gate-screen').classList.remove('hidden');
+      document.getElementById('app-container').classList.remove('show');
+      document.getElementById('liquid-dock-wrap').style.display = 'none';
+    }
+
+    function showAppScreen() {
+      document.getElementById('gate-screen').classList.add('hidden');
+      document.getElementById('app-container').classList.add('show');
+      document.getElementById('liquid-dock-wrap').style.display = 'block';
+
+      document.getElementById('nav-user-name').innerText = activeUserName;
+      document.getElementById('nav-user-avatar').src = `/avatar/${encodeURIComponent(activeUserId)}`;
+
+      loadWardrobe();
+      fetchTelemetry();
+    }
+
+    async function loginAsUser(uid, uname) {
+      activeUserId = uid;
+      activeUserName = uname || uid;
+      localStorage.setItem('reflectai_active_user', activeUserId);
+      localStorage.setItem('reflectai_user_name', activeUserName);
+
+      // Real-time synchronization to Mirror & Database
+      try {
+        await fetch('/api/user/active', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: uid, name: activeUserName })
+        });
+      } catch (e) {
+        console.warn('Mirror active user sync error', e);
+      }
+
+      showToast(`Welcome back, ${activeUserName}!`, 'success');
+      showAppScreen();
+    }
+
+    async function logoutToGate() {
+      activeUserId = null;
+      activeUserName = 'Guest';
+      localStorage.removeItem('reflectai_active_user');
+      localStorage.removeItem('reflectai_user_name');
+
+      // Real-time synchronization to Mirror & Database
+      try {
+        await fetch('/api/user/active', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: 'guest', name: 'Guest' })
+        });
+      } catch (e) {
+        console.warn('Mirror logout sync error', e);
+      }
+
+      showGateScreen();
+    }
+
+    async function loadRegisteredUsers() {
+      try {
+        const res = await fetch('/api/users');
+        const data = await res.json();
+        const grid = document.getElementById('gate-users-grid');
+        grid.innerHTML = '';
+
+        if (data.users && data.users.length > 0) {
+          const allowed = ['maanik', 'divya', 'daksh'];
+          data.users.filter(u => allowed.includes((u.id || '').toLowerCase())).forEach(u => {
+            const btn = document.createElement('button');
+            btn.className = 'gate-user-btn btn-spring';
+            btn.onclick = () => loginAsUser(u.id, u.name);
+            btn.innerHTML = `
+              <img src="/avatar/${encodeURIComponent(u.id)}" alt="${u.name}" onerror="this.src='/avatar/guest'" />
+              <span>${u.name}</span>
+            `;
+            grid.appendChild(btn);
+          });
+        }
+      } catch (e) {
+        console.warn('Could not load registered users', e);
+      }
+    }
+
+    function triggerFaceLogin() {
+      document.getElementById('face-login-input').click();
+    }
+
+    document.getElementById('face-login-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      showToast('Authenticating facial biometrics...', 'info');
+      const formData = new FormData();
+      formData.append('image', file);
+
+      try {
+        const res = await fetch('/api/auth/face-login', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.status === 'ok' && data.user_id) {
+          loginAsUser(data.user_id, data.user_name || data.user_id);
+        } else {
+          showToast(data.message || 'Face not recognized. Try again or select profile.', 'error');
+        }
+      } catch (err) {
+        showToast('Authentication network error', 'error');
+      }
+    });
+
+    async function checkMirrorStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        const active = data.active_user || data.recognized_user;
+        if (active && active !== 'Unknown' && active !== 'guest') {
+          mirrorActiveUser = active;
+          const resumeCard = document.getElementById('resume-active-card');
+          document.getElementById('resume-user-name').innerText = active;
+          document.getElementById('resume-btn-label').innerText = active;
+          document.getElementById('resume-avatar-img').src = `/avatar/${encodeURIComponent(active)}`;
+          resumeCard.classList.add('show');
+        }
+      } catch (e) {
+        console.warn('Status poll error', e);
+      }
+    }
+
+    function resumeActiveMirrorUser() {
+      if (mirrorActiveUser) {
+        loginAsUser(mirrorActiveUser, mirrorActiveUser);
+      }
+    }
+
+    /* ============================================================
+       TAB NAVIGATION WITH LIQUID PILL
+       ============================================================ */
+    function switchTab(tabId, index) {
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+
+      const targetView = document.getElementById(`view-${tabId}`);
+      if (targetView) targetView.classList.add('active');
+
+      const btn = document.querySelectorAll('.dock-btn')[index];
+      if (btn) btn.classList.add('active');
+
+      // Glide sliding pill
+      const pill = document.getElementById('dock-pill');
+      if (pill) {
+        pill.style.transform = `translateX(${index * 100}%)`;
+      }
+
+      if (tabId === 'remote') {
+        startWardrobeCamera();
+      } else {
+        stopWardrobeCamera();
+      }
+    }
+
+    /* ============================================================
+       TAB 1: WARDROBE CLOSET LOGIC
+       ============================================================ */
+    async function loadWardrobe() {
+      if (!activeUserId) return;
+      try {
+        const res = await fetch(`/api/wardrobe?user_id=${encodeURIComponent(activeUserId)}`);
+        const data = await res.json();
+        wardrobeCache = data.items || [];
+        renderWardrobe();
+      } catch (e) {
+        console.error('Failed to load wardrobe', e);
+      }
+    }
+
+    function filterCategory(cat, btn) {
+      currentFilter = cat;
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderWardrobe();
+    }
+
+    function renderWardrobe() {
+      const grid = document.getElementById('wardrobe-grid');
+      grid.innerHTML = '';
+
+      const filtered = wardrobeCache.filter(item => {
+        if (currentFilter === 'all') return true;
+        return (item.category || '').toLowerCase() === currentFilter.toLowerCase();
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+            <p>No garments in this category yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'garment-card';
+        const imgUrl = item.image_url || (item.image_filename ? `/wardrobe-images/${item.user_id}/${item.image_filename}` : `/wardrobe-images/placeholder?category=${encodeURIComponent(item.category || 'top')}&color=${encodeURIComponent(item.color || '')}&name=${encodeURIComponent(item.name || '')}`);
+        const inLaundry = item.in_laundry || false;
+
+        card.innerHTML = `
+          <div class="garment-img-box">
+            <img src="${imgUrl}" alt="${item.name}" loading="lazy" onerror="this.onerror=null; this.src='/wardrobe-images/placeholder?category=${encodeURIComponent(item.category || 'top')}&color=${encodeURIComponent(item.color || '')}';" />
+            <span class="garment-badge">${item.category || 'Garment'}</span>
+          </div>
+          <div class="garment-body">
+            <div class="garment-name" title="${item.name}">${item.name}</div>
+            <div class="garment-meta">
+              <span class="garment-color-dot" style="background: ${getColorHex(item.color)};"></span>
+              <span>${item.color || 'Unspecified'}</span>
+            </div>
+            <div class="garment-actions">
+              <button class="btn-laundry btn-spring ${inLaundry ? 'in-laundry' : ''}" onclick="toggleItemLaundry('${item.id}', ${inLaundry})">
+                ${inLaundry ? '🧺 In Laundry' : '✓ Clean'}
+              </button>
+              <button class="btn-del-item btn-spring" onclick="deleteGarment('${item.id}')" title="Delete">
+                <svg style="width: 15px; height: 15px; stroke: currentColor; fill:none; stroke-width: 2;" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function getColorHex(colorName) {
+      const map = {
+        black: '#111111', white: '#f8fafc', navy: '#1e3a8a', blue: '#3b82f6',
+        red: '#ef4444', green: '#10b981', olive: '#65a30d', gray: '#64748b',
+        grey: '#64748b', brown: '#78350f', yellow: '#eab308', beige: '#d4b996'
+      };
+      return map[(colorName || '').toLowerCase().trim()] || '#888888';
+    }
+
+    async function toggleItemLaundry(itemId, currentStatus) {
+      try {
+        const formData = new FormData();
+        formData.append('in_laundry', (!currentStatus).toString());
+        const res = await fetch(`/api/wardrobe/${itemId}`, { method: 'PUT', body: formData });
+        showToast(!currentStatus ? 'Marked in laundry' : 'Marked clean', 'success');
+        loadWardrobe();
+      } catch (e) {
+        showToast('Failed to update laundry status', 'error');
+      }
+    }
+
+    async function deleteGarment(itemId) {
+      if (!confirm('Remove this item from your wardrobe?')) return;
+      try {
+        const res = await fetch(`/api/wardrobe/${itemId}`, { method: 'DELETE' });
+        showToast('Garment removed', 'info');
+        loadWardrobe();
+      } catch (e) {
+        showToast('Failed to remove item', 'error');
+      }
+    }
+
+    /* ============================================================
+       TAB 2: AI SCANNER LOGIC
+       ============================================================ */
+    function triggerGarmentScan() {
+      document.getElementById('scan-file-input').click();
+    }
+
+    document.getElementById('scan-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      pendingScanFile = file;
+
+      // Show preview
+      const reader = new FileReader();
+      reader.onload = (re) => {
+        document.getElementById('scan-preview-img').src = re.target.result;
+        document.getElementById('scan-result-card').classList.add('show');
+      };
+      reader.readAsDataURL(file);
+
+      showToast('AI analyzing garment colors & category...', 'info');
+      const formData = new FormData();
+      formData.append('image', file);
+
+      try {
+        const res = await fetch('/api/wardrobe/classify', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          if (data.category) document.getElementById('garment-category').value = data.category.toLowerCase();
+          if (data.color) document.getElementById('garment-color').value = data.color;
+          if (data.weather) document.getElementById('garment-weather').value = data.weather;
+          document.getElementById('garment-name').value = `${data.color || ''} ${data.name || data.category || 'Garment'}`.trim();
+          showToast('Garment classified!', 'success');
+        }
+      } catch (err) {
+        console.warn('AI classification error', err);
+      }
+    });
+
+    function cancelGarmentScan() {
+      pendingScanFile = null;
+      document.getElementById('scan-result-card').classList.remove('show');
+    }
+
+    async function saveGarmentToWardrobe() {
+      if (!pendingScanFile && !document.getElementById('garment-name').value) {
+        showToast('Please select or capture a garment', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-save-garment');
+      btn.innerText = 'Saving...';
+
+      const formData = new FormData();
+      if (pendingScanFile) formData.append('image', pendingScanFile);
+      formData.append('user_id', activeUserId || 'guest');
+      formData.append('name', document.getElementById('garment-name').value || 'Garment');
+      formData.append('category', document.getElementById('garment-category').value);
+      formData.append('color', document.getElementById('garment-color').value);
+      formData.append('weather', document.getElementById('garment-weather').value);
+
+      try {
+        const res = await fetch('/api/wardrobe', { method: 'POST', body: formData });
+        const data = await res.json();
+        btn.innerText = 'Save Garment';
+        if (data.status === 'ok') {
+          showToast('Added to wardrobe!', 'success');
+          cancelGarmentScan();
+          loadWardrobe();
+          switchTab('closet', 0);
+        } else {
+          showToast(data.message || 'Error saving garment', 'error');
+        }
+      } catch (e) {
+        btn.innerText = 'Save Garment';
+        showToast('Network error saving garment', 'error');
+      }
+    }
+
+    /* ============================================================
+       TAB 3: VALET AI CONCIERGE ASSISTANT LOGIC
+       ============================================================ */
+    function handleValetKey(e) {
+      if (e.key === 'Enter') submitValetQuery();
+    }
+
+    function sendQuickQuery(q) {
+      document.getElementById('valet-text-input').value = q;
+      submitValetQuery();
+    }
+
+    async function submitValetQuery() {
+      const input = document.getElementById('valet-text-input');
+      const query = input.value.trim();
+      if (!query) return;
+
+      input.value = '';
+      appendValetBubble(query, 'user');
+
+      const speakMirror = document.getElementById('valet-speak-mirror').checked;
+
+      try {
+        const res = await fetch('/api/voice/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: query,
+            user_id: activeUserId || 'guest',
+            speak_mirror: speakMirror
+          })
+        });
+        const data = await res.json();
+        if (data.reply) {
+          appendValetBubble(data.reply, 'valet');
+        } else {
+          appendValetBubble("I'm sorry, I couldn't process that question right now.", 'valet');
+        }
+      } catch (e) {
+        appendValetBubble("Connection to mirror concierge failed. Please verify mirror is reachable.", 'valet');
+      }
+    }
+
+    function appendValetBubble(text, sender) {
+      const box = document.getElementById('valet-history-box');
+      const bubble = document.createElement('div');
+      bubble.className = `valet-bubble ${sender}`;
+      bubble.innerText = text;
+      box.appendChild(bubble);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    /* ============================================================
+       TAB 4: REMOTE & TELEMETRY LOGIC
+       ============================================================ */
+    let _wardrobeCameraActive = false;
+    function startWardrobeCamera() {
+      const box = document.getElementById('camera-pip-box');
+      const canvas = document.getElementById('camera-pip-canvas');
+      if (!box || !canvas) return;
+      box.style.display = 'flex';
+      if (_wardrobeCameraActive) return;
+      _wardrobeCameraActive = true;
+      const ctx = canvas.getContext('2d');
+
+      function loadFrame() {
+        if (!_wardrobeCameraActive || box.style.display === 'none') return;
+        const img = new Image();
+        img.onload = () => {
+          try { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); } catch (e) {}
+          setTimeout(loadFrame, 75);
+        };
+        img.onerror = () => setTimeout(loadFrame, 500);
+        img.src = '/api/camera/frame?t=' + Date.now();
+      }
+      loadFrame();
+    }
+
+    function stopWardrobeCamera() {
+      _wardrobeCameraActive = false;
+    }
+
+    function toggleCameraPIP() {
+      const box = document.getElementById('camera-pip-box');
+      if (!box) return;
+      if (box.style.display === 'none') {
+        startWardrobeCamera();
+      } else {
+        box.style.display = 'none';
+        stopWardrobeCamera();
+      }
+    }
+
+    async function togglePrivacy(state) {
+      try {
+        const res = await fetch('/api/mirror/privacy/toggle', { method: 'POST' });
+        showToast(state ? 'Mirror privacy mode enabled' : 'Privacy mode disabled', 'info');
+      } catch (e) {
+        console.warn('Failed to toggle privacy', e);
+      }
+    }
+
+    async function playVoiceBriefing() {
+      showToast('Initiating voice briefing on mirror...', 'info');
+      try {
+        await fetch('/api/voice/briefing/play', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: activeUserId || 'guest' })
+        });
+        showToast('Briefing playing on speaker', 'success');
+      } catch (e) {
+        showToast('Playback request error', 'error');
+      }
+    }
+
+    async function stopVoiceBriefing() {
+      try {
+        await fetch('/api/voice/stop', { method: 'POST' });
+        showToast('Audio playback stopped', 'info');
+      } catch (e) {
+        showToast('Failed to stop audio', 'error');
+      }
+    }
+
+    /* ============================================================
+       TELEMETRY POLLING LOOP
+       ============================================================ */
+    async function fetchTelemetry() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+
+        // Bi-directional live mirror sync:
+        if (data.user && data.user.id) {
+          const mirrorUid = data.user.id;
+          const mirrorUname = data.user.name || mirrorUid;
+
+          // If a user was recognized at the mirror while companion app is open:
+          if (activeUserId && mirrorUid !== 'guest' && mirrorUid !== activeUserId) {
+            activeUserId = mirrorUid;
+            activeUserName = mirrorUname;
+            localStorage.setItem('reflectai_active_user', activeUserId);
+            localStorage.setItem('reflectai_user_name', activeUserName);
+            const navName = document.getElementById('nav-user-name');
+            if (navName) navName.innerText = activeUserName;
+            const navAvatar = document.getElementById('nav-user-avatar');
+            if (navAvatar) navAvatar.src = `/avatar/${encodeURIComponent(activeUserId)}`;
+            loadWardrobe();
+            showToast(`Mirror synchronized with ${activeUserName}`, 'info');
+          }
+        }
+
+        // ESP32 room sensors
+        if (data.temperature != null) {
+          document.getElementById('tele-temp').innerText = `${Math.round(data.temperature)}°C`;
+        }
+        if (data.humidity != null) {
+          document.getElementById('tele-hum').innerText = `${Math.round(data.humidity)}%`;
+        }
+
+        // Live detected clothing
+        const wearing = data.wearing || data.wardrobe_wearing || data.current_clothing;
+        if (wearing) {
+          document.getElementById('tele-wearing').innerText = wearing;
+        } else {
+          document.getElementById('tele-wearing').innerText = 'Detecting...';
+        }
+      } catch (e) {
+        // Silently tolerate intermittent network hiccups
+      }
+    }
+
+    function startPolling() {
+      if (pollingInterval) clearInterval(pollingInterval);
+      pollingInterval = setInterval(() => {
+        fetchTelemetry();
+        if (!activeUserId) checkMirrorStatus();
+      }, 3500);
+    }
+  </script>
+</body>
+</html>

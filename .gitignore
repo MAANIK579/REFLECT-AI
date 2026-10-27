@@ -1,0 +1,77 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Planning & Scratch
+.planning/
+.gemini/
+
+# Large AI Models & Weights (Keep models local; download via scripts)
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.bin
+*.task
+*.tflite
+models/clothing/*.pt
+models/clothing/*.onnx
+models/clothing/clip/
+models/grooming/*.pt
+models/grooming/*.onnx
+models/face/lbph.yml
+face_engine/models/*.onnx
+face_engine/models/*.task
+voice_engine/model/
+voice_engine/espeak-ng-data/
+voice_engine/*.exe
+voice_engine/*.dll
+
+# Binary executables and libraries
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Database, Runtime Logs & Audio Cache
+data/reflectai.db
+data/reflectai.db-journal
+data/audio_cache/*
+!data/audio_cache/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# User Personal Data (Faces, Biometric Embeddings, Personal Wardrobe Photos)
+data/faces/*/
+data/embeddings/*
+!data/embeddings/.gitkeep
+data/wardrobe/*/
+!data/wardrobe/catalog/
+
+# Sync & Archive Bundles
+*.tar.gz
+*.zip
+.sync_manifest.txt

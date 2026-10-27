@@ -1,0 +1,14 @@
+python-dotenv
+Flask
+Pillow
+opencv-python
+numpy
+open_clip_torch
+pyserial
+requests
+sounddevice
+openwakeword
+onnxruntime
+vosk
+google-genai
+pytest

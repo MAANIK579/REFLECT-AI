@@ -1,0 +1,50 @@
+{
+  "daksh": {
+    "id": "daksh",
+    "name": "DAKSH",
+    "greeting_name": "DAKSH",
+    "outfit": [
+      "Black T-Shirt",
+      "Blue Jeans",
+      "White Sneakers"
+    ],
+    "hair": "",
+    "calendar": [],
+    "news": [
+      "Tech updates & innovations",
+      "Local weather outlook"
+    ]
+  },
+  "maanik": {
+    "id": "maanik",
+    "name": "MAANIK",
+    "greeting_name": "MAANIK",
+    "outfit": [
+      "Black T-Shirt",
+      "Blue Jeans",
+      "White Sneakers"
+    ],
+    "hair": "",
+    "calendar": [],
+    "news": [
+      "Tech updates & innovations",
+      "Local weather outlook"
+    ]
+  },
+  "divya": {
+    "id": "divya",
+    "name": "DIVYA",
+    "greeting_name": "DIVYA",
+    "outfit": [
+      "Black T-Shirt",
+      "Blue Jeans",
+      "White Sneakers"
+    ],
+    "hair": "",
+    "calendar": [],
+    "news": [
+      "Tech updates & innovations",
+      "Local weather outlook"
+    ]
+  }
+}
