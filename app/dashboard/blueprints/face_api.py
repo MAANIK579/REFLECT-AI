@@ -99,6 +99,8 @@ def set_active_user():
     from app.dashboard.dashboard import _face_camera_service
     if _face_camera_service:
         _face_camera_service.current_user = user_id
+        if user_id != "guest":
+            _face_camera_service.last_face_time = time.time() + 45.0
 
     if current_active != user_id:
         from app.assistant.concierge import VoiceConciergeService
@@ -472,6 +474,7 @@ def api_user_register():
 
         if _face_camera_service:
             _face_camera_service.current_user = user_id
+            _face_camera_service.last_face_time = time.time() + 45.0
 
         # Trigger voice concierge greeting on mirror speaker if clothing was detected
         if detected_clothing:
