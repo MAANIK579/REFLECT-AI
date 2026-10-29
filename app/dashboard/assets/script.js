@@ -428,38 +428,6 @@ async function updateStatus() {
     }
     if (data.gesture) applyGesture(data.gesture.action, data.gesture.sequence);
 
-    // QR Registration Overlay — shown when camera detects an unregistered face
-    const qrOverlay = document.getElementById('qr-register-overlay');
-    const qrContainer = document.getElementById('qr-code-container');
-    const qrCountdown = document.getElementById('qr-countdown');
-
-    if (data.qr_register && data.qr_register.show && !data.privacy_mode) {
-      if (qrOverlay.style.display === 'none') {
-        // First time showing — generate QR code
-        qrContainer.innerHTML = '';
-        if (typeof QRCode !== 'undefined') {
-          new QRCode(qrContainer, {
-            text: data.qr_register.url,
-            width: 200,
-            height: 200,
-            colorDark: '#000000',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.M
-          });
-        }
-        qrOverlay.style.display = 'flex';
-        qrOverlay.style.animation = 'qrFadeIn 0.4s ease';
-      }
-      if (qrCountdown) qrCountdown.textContent = data.qr_register.expires_in;
-    } else {
-      if (qrOverlay && qrOverlay.style.display !== 'none') {
-        qrOverlay.style.animation = 'qrFadeOut 0.3s ease';
-        setTimeout(() => {
-          qrOverlay.style.display = 'none';
-          qrOverlay.style.animation = '';
-        }, 300);
-      }
-    }
 
     // Voice concierge & assistant overlay
     if (data.voice) {
@@ -1010,72 +978,10 @@ async function submitScheduleEvent() {
   }
 }
 
-// ── Manual QR Modal Controls ────────────────────────────────
-let manualQrTimer = null;
-
-function openQrModal() {
-  const qrOverlay = document.getElementById('qr-register-overlay');
-  const qrContainer = document.getElementById('qr-code-container');
-  const qrCountdown = document.getElementById('qr-countdown');
-  if (!qrOverlay || !qrContainer) return;
-
-  const appUrl = `${window.location.protocol}//${window.location.host}/app`;
-  qrContainer.innerHTML = '';
-  if (typeof QRCode !== 'undefined') {
-    new QRCode(qrContainer, {
-      text: appUrl,
-      width: 200,
-      height: 200,
-      colorDark: '#000000',
-      colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.M
-    });
-  } else {
-    qrContainer.innerHTML = `<a href="/app" style="color:#38bdf8; font-size:1rem; word-break:break-all;">${appUrl}</a>`;
-  }
-
-  qrOverlay.style.display = 'flex';
-  qrOverlay.style.animation = 'qrFadeIn 0.3s ease';
-
-  let remaining = 30;
-  if (qrCountdown) qrCountdown.textContent = remaining;
-  if (manualQrTimer) clearInterval(manualQrTimer);
-
-  manualQrTimer = setInterval(() => {
-    remaining -= 1;
-    if (qrCountdown) qrCountdown.textContent = remaining;
-    if (remaining <= 0) {
-      closeQrModal();
-    }
-  }, 1000);
-}
-
-function closeQrModal() {
-  const qrOverlay = document.getElementById('qr-register-overlay');
-  if (manualQrTimer) {
-    clearInterval(manualQrTimer);
-    manualQrTimer = null;
-  }
-  if (qrOverlay) {
-    qrOverlay.style.animation = 'qrFadeOut 0.2s ease';
-    setTimeout(() => {
-      qrOverlay.style.display = 'none';
-      qrOverlay.style.animation = '';
-    }, 200);
-  }
-}
-
-// Keyboard shortcuts: 'Q' opens QR registration, 'S' opens schedule, 'V' opens voice, 'W' opens wardrobe
+// Keyboard shortcuts: 'W' opens wardrobe
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'q' || e.key === 'Q') {
-    const qrOverlay = document.getElementById('qr-register-overlay');
-    if (qrOverlay && qrOverlay.style.display === 'flex') {
-      closeQrModal();
-    } else {
-      openQrModal();
-    }
-  } else if (e.key === 'w' || e.key === 'W') {
+  if (e.key === 'w' || e.key === 'W') {
     const wModal = document.getElementById('wardrobe-view-modal');
     if (wModal && wModal.style.display === 'flex') {
       closeWardrobeModal();

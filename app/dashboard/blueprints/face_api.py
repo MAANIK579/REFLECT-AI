@@ -15,9 +15,6 @@ from app.config.settings import settings
 from app.database.repositories import SettingsRepository, UserRepository, WardrobeRepository
 from app.dashboard.state import (
     _last_camera_seen,
-    _qr_register_state,
-    QR_DISPLAY_DURATION,
-    QR_COOLDOWN,
     _last_spoken_stylist_outfit,
     _last_stylist_speak_time,
     _user_style_check_spoken,
@@ -70,17 +67,6 @@ def set_active_user():
     from app.dashboard import state as st
     st._last_camera_seen = time.time()
 
-    if unknown_face and user_id == "guest":
-        now = time.time()
-        privacy_mode = SettingsRepository.get("privacy_mode", default="false") == "true"
-        if not privacy_mode and now > _qr_register_state["cooldown_until"]:
-            _qr_register_state["show_until"] = now + QR_DISPLAY_DURATION
-            _qr_register_state["cooldown_until"] = now + QR_DISPLAY_DURATION + QR_COOLDOWN
-            logger.info("📱 Unknown face detected — QR registration overlay activated for 30s.")
-        return jsonify({"status": "ok", "active_user": "guest", "qr_triggered": True})
-
-    _qr_register_state["show_until"] = 0.0
-
     current_active = SettingsRepository.get("active_user", default="guest")
     just_triggered_style_check = False
     if current_active != user_id:
@@ -90,14 +76,22 @@ def set_active_user():
             _last_spoken_stylist_outfit.clear()
             _last_stylist_speak_time.clear()
             _session_style_check_pending.clear()
+            _session_style_check_pending["guest"] = True
         else:
             now = time.time()
             if (now - _user_style_check_spoken.get(user_id, 0.0)) > 90.0:
                 _session_style_check_pending[user_id] = True
                 just_triggered_style_check = True
                 logger.info(f"Marked direct style check pending for recognized user: {user_id}")
+    elif user_id != "guest":
+        now = time.time()
+        if (now - _user_style_check_spoken.get(user_id, 0.0)) > 90.0:
+            _session_style_check_pending[user_id] = True
+    else:
+        _session_style_check_pending["guest"] = True
 
-    display_name = name or user_id.replace("_", " ").title()
+    existing_user = UserRepository.get(user_id)
+    display_name = name or (existing_user.get("name") if existing_user else None) or user_id.replace("_", " ").title()
     UserRepository.create_or_update(user_id, display_name)
     SettingsRepository.set("active_user", user_id)
     logger.info(f"Active user switched to: {display_name} ({user_id})")
@@ -129,20 +123,6 @@ def set_active_user():
         "name": display_name,
         "greeted": greeted,
         "style_check_pending": just_triggered_style_check,
-    })
-
-
-@face_bp.route("/api/qr/trigger", methods=["POST", "GET"])
-def api_qr_trigger():
-    """Manually or programmatically triggers the QR registration overlay on the mirror."""
-    now = time.time()
-    _qr_register_state["show_until"] = now + QR_DISPLAY_DURATION
-    _qr_register_state["cooldown_until"] = 0.0
-    return jsonify({
-        "status": "ok",
-        "qr_triggered": True,
-        "show_until": _qr_register_state["show_until"],
-        "url": _mobile_registration_url(),
     })
 
 
@@ -376,10 +356,27 @@ def api_user_register():
     )
 
     photo_file = request.files.get("photo")
-    has_face = False
+    photo_bytes = None
     if photo_file and photo_file.filename:
         photo_bytes = photo_file.read()
+    elif "photo_b64" in request.form:
+        import base64
+        try:
+            b64_str = request.form["photo_b64"]
+            if "," in b64_str:
+                b64_str = b64_str.split(",", 1)[1]
+            photo_bytes = base64.b64decode(b64_str)
+        except Exception:
+            photo_bytes = None
+
+    has_face = False
+    if photo_bytes:
         has_face = _enroll_face(user_id, photo_bytes)
+        if not has_face:
+            return jsonify({
+                "status": "error",
+                "error": "No clear face detected in the scan. Please ensure your face is well-lit and looking directly at the camera."
+            }), 400
 
     profiles = _load_profiles_json()
     profiles[user_id] = {
@@ -395,6 +392,17 @@ def api_user_register():
         ],
     }
     _save_profiles_json(profiles)
+
+    # Immediately reload recognizer embeddings in active face service if running
+    from app.dashboard.dashboard import _face_camera_service
+    if _face_camera_service:
+        try:
+            from face_engine.face_service import load_registered_embeddings, load_profiles
+            _face_camera_service.registered = load_registered_embeddings()
+            _face_camera_service.profiles = load_profiles()
+            logger.info(f"Dynamically updated FaceRecognitionService with new face for {user_id}")
+        except Exception as e:
+            logger.debug(f"Could not immediately update FaceRecognitionService: {e}")
 
     if switch_now:
         SettingsRepository.set("active_user", user_id)
@@ -436,6 +444,15 @@ def api_user_delete(user_id):
     if user_id in profiles:
         del profiles[user_id]
         _save_profiles_json(profiles)
+
+    from app.dashboard.dashboard import _face_camera_service
+    if _face_camera_service:
+        try:
+            from face_engine.face_service import load_registered_embeddings, load_profiles
+            _face_camera_service.registered = load_registered_embeddings()
+            _face_camera_service.profiles = load_profiles()
+        except Exception:
+            pass
 
     current_active = SettingsRepository.get("active_user", default="guest")
     if current_active == user_id:

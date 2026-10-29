@@ -20,14 +20,12 @@ from app.dashboard.state import (
     _esp32_state,
     _get_fresh_stylist_state,
     _live_grooming_state,
-    _qr_register_state,
     _pending_face_enrollment,
     _record_voice_exchange,
     _read_voice_history,
     _write_voice_history,
     _flag_latest_voice_exchange,
     _mobile_registration_url,
-    QR_DISPLAY_DURATION,
 )
 
 logger = logging.getLogger("reflectai.dashboard.voice")
@@ -152,7 +150,11 @@ def voice_ask():
         return jsonify({"status": "error", "message": "Query parameter cannot be empty"}), 400
 
     user_id = data.get("user_id") or SettingsRepository.get("active_user", default="guest")
-    speak_mirror = bool(data.get("speak_mirror", False))
+    speak_raw = data.get("speak_mirror")
+    # Default speak_mirror to True for all valet/concierge queries unless explicitly false
+    speak_mirror = True if speak_raw is None else (speak_raw in (True, "true", "True", "1", 1))
+
+    logger.info(f"🗣️ Valet query received: '{query}' (user={user_id}, speak_mirror={speak_mirror})")
 
     if re.search(r"\b(?:that was wrong|wrong answer|you were wrong|report (?:this|that))\b", query, re.IGNORECASE):
         flagged = _flag_latest_voice_exchange()
@@ -167,11 +169,9 @@ def voice_ask():
         if SettingsRepository.get("privacy_mode", default="false") == "true":
             reply_text = "Privacy mode is currently active. Please disable privacy mode before adding a new user."
         else:
-            now = time.time()
-            _qr_register_state["show_until"] = now + QR_DISPLAY_DURATION
             app_url = _mobile_registration_url()
-            reply_text = f"Scan the QR code shown on the mirror with your phone within 60 seconds to register. You can also visit {app_url} directly."
-            logger.info(f"QR code registration triggered via voice for 60 seconds -> {app_url}")
+            reply_text = f"You can register a new face profile anytime in the AAINA web app at {app_url}."
+            logger.info(f"User registration guidance triggered via voice -> {app_url}")
 
         _voice_state["state"] = "speaking"
         _voice_state["text"] = query
@@ -183,7 +183,7 @@ def voice_ask():
             "status": "ok",
             "query": query,
             "reply": reply_text,
-            "action": "register_user_qr",
+            "action": "register_user",
             "user_id": user_id,
         })
 
@@ -247,6 +247,7 @@ def voice_ask():
     _record_voice_exchange(query, reply_text, result.get("source"), user_id)
 
     if speak_mirror and reply_text:
+        logger.info(f"🔊 Playing valet response on mirror speaker: {reply_text[:80]}...")
         def on_finish():
             _voice_state["state"] = "idle"
             _voice_state["text"] = ""

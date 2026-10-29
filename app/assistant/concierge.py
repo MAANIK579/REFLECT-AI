@@ -401,129 +401,142 @@ class VoiceConciergeService:
     ):
         """
         Synthesizes and plays audio asynchronously on local speakers.
-        On Linux / Raspberry Pi, uses direct ALSA aplay with 48kHz hardware resampling.
-        Uses audio cache for instant walk-up greetings (<0.05s latency).
-        Synchronizes screen UI at the exact moment audio playback begins.
-        Falls back to sounddevice on other platforms.
+        On Linux / Raspberry Pi OS with PipeWire, routes directly through pw-play.
+        Pre-synthesizes audio before acquiring the lock to avoid playback delays.
+        Immediately stops any previous speech when a new query arrives.
+        Guarantees on_finish callback execution even on failure or timeouts.
         """
         def _runner():
-            with speaker_playback_lock():
-                _playback()
+            # Stop any previous ambient playback so new direct response plays immediately
+            cls.stop_playback()
 
-        def _playback():
-            with cls._lock:
-                cls._is_playing = True
-                cls._stop_requested = False
-
-            try:
-                # 0. Check cache for instant playback
-                pcm_48k = get_cached_pcm_48k(text)
-                if pcm_48k is None:
-                    # On macOS, use native say if Piper binary is not installed
-                    piper_bin = get_piper_binary()
-                    if sys.platform == "darwin" and (not piper_bin or not os.path.exists(piper_bin)):
-                        if on_start:
-                            try:
-                                on_start(text)
-                            except Exception:
-                                pass
-                        which_say = shutil.which("say")
-                        if which_say:
-                            subprocess.run([which_say, "-v", "Aman", text], timeout=45)
-                        return
-
-                    wav_bytes = cls.synthesize_to_wav(text)
-                    if cls._stop_requested or not wav_bytes:
-                        return
-
-                    # On Linux with PipeWire (standard on Raspberry Pi OS), play WAV directly via pw-play
-                    if sys.platform.startswith("linux"):
-                        if on_start:
-                            try:
-                                on_start(text)
-                            except Exception:
-                                pass
-                        try:
-                            pw_proc = subprocess.run(
-                                ["pw-play", "-"],
-                                input=wav_bytes,
-                                stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL,
-                                timeout=60,
-                            )
-                            if pw_proc.returncode == 0:
-                                return
-                        except Exception:
-                            pass
-
-                        try:
-                            aplay_proc = subprocess.run(
-                                ["aplay", "-D", "default"],
-                                input=wav_bytes,
-                                stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL,
-                                timeout=60,
-                            )
-                            if aplay_proc.returncode == 0:
-                                return
-                        except Exception:
-                            pass
-
-                    pcm_48k = resample_wav_to_48k(wav_bytes)
-                    # Cache short phrases/greetings for instant replay next time
-                    if len(text) < 160 and pcm_48k:
-                        store_cached_pcm_48k(text, pcm_48k)
-
-                if cls._stop_requested or not pcm_48k:
-                    return
-
-                # Synchronize mirror UI at the exact moment audio begins playing
-                if on_start:
+            clean_text = (text or "").strip()
+            if not clean_text:
+                if on_finish:
                     try:
-                        on_start(text)
+                        on_finish()
                     except Exception:
                         pass
+                return
 
-                # 1. On Linux (Raspberry Pi), play directly to detected physical soundcard (USB Audio / 3.5mm jack)
-                if sys.platform.startswith("linux"):
-                    dev = get_alsa_playback_device()
-                    if dev and dev != "default":
-                        cmd = ["aplay", "-D", dev, "-r", "48000", "-f", "S16_LE", "-t", "raw"]
+            # Check cache or synthesize audio OUTSIDE the playback lock
+            cached_pcm = get_cached_pcm_48k(clean_text)
+            wav_bytes = None
+
+            if cached_pcm is None:
+                # On macOS, use native say if Piper binary is not installed
+                piper_bin = get_piper_binary()
+                if sys.platform == "darwin" and (not piper_bin or not os.path.exists(piper_bin)):
+                    if on_start:
                         try:
+                            on_start(clean_text)
+                        except Exception:
+                            pass
+                    which_say = shutil.which("say")
+                    if which_say:
+                        subprocess.run([which_say, "-v", "Aman", clean_text], timeout=45)
+                    if on_finish:
+                        try:
+                            on_finish()
+                        except Exception:
+                            pass
+                    return
+
+                wav_bytes = cls.synthesize_to_wav(clean_text)
+                if not wav_bytes:
+                    logger.warning(f"Failed to synthesize audio for: '{clean_text[:50]}'")
+                    if on_finish:
+                        try:
+                            on_finish()
+                        except Exception:
+                            pass
+                    return
+
+            try:
+                with speaker_playback_lock(timeout=10.0):
+                    with cls._lock:
+                        cls._is_playing = True
+                        cls._stop_requested = False
+
+                    if on_start:
+                        try:
+                            on_start(clean_text)
+                        except Exception:
+                            pass
+
+                    # 1. On Linux with PipeWire (pw-play) — lowest latency, zero device busy contention
+                    if sys.platform.startswith("linux"):
+                        if cached_pcm is not None:
+                            try:
+                                pw_proc = subprocess.run(
+                                    ["pw-play", "--rate", "48000", "--channels", "1", "--format", "s16", "--raw", "-"],
+                                    input=cached_pcm,
+                                    stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.PIPE,
+                                    timeout=45,
+                                )
+                                if pw_proc.returncode == 0:
+                                    return
+                                logger.warning(f"pw-play raw PCM exited {pw_proc.returncode}: {pw_proc.stderr.decode('utf-8', errors='ignore')}")
+                            except Exception as e:
+                                logger.warning(f"pw-play raw PCM execution failed: {e}")
+                        elif wav_bytes is not None:
+                            try:
+                                pw_proc = subprocess.run(
+                                    ["pw-play", "-"],
+                                    input=wav_bytes,
+                                    stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.PIPE,
+                                    timeout=45,
+                                )
+                                if pw_proc.returncode == 0:
+                                    # Cache short phrases (<160 chars) after successful play
+                                    if len(clean_text) < 160:
+                                        pcm_conv = resample_wav_to_48k(wav_bytes)
+                                        if pcm_conv:
+                                            store_cached_pcm_48k(clean_text, pcm_conv)
+                                    return
+                                logger.warning(f"pw-play WAV exited {pw_proc.returncode}: {pw_proc.stderr.decode('utf-8', errors='ignore')}")
+                            except Exception as e:
+                                logger.warning(f"pw-play WAV execution failed: {e}")
+
+                        # Fallback to direct ALSA routing if PipeWire is unavailable
+                        try:
+                            audio_payload = cached_pcm if cached_pcm is not None else wav_bytes
+                            cmd = ["aplay", "-D", "default"] if cached_pcm is None else ["aplay", "-D", "default", "-r", "48000", "-f", "S16_LE", "-t", "raw"]
                             aplay_proc = subprocess.run(
                                 cmd,
-                                input=pcm_48k,
+                                input=audio_payload,
                                 stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE,
-                                timeout=60,
+                                timeout=45,
                             )
                             if aplay_proc.returncode == 0:
                                 return
-                            logger.warning(f"aplay to {dev} exited {aplay_proc.returncode}; trying default routing...")
                         except Exception as aplay_err:
-                            logger.warning(f"aplay direct playback error on {dev}: {aplay_err}")
+                            logger.warning(f"aplay fallback error: {aplay_err}")
 
-                    # Fallback to default ALSA routing
+                    # 2. PortAudio / sounddevice fallback (Windows, macOS, or generic Linux)
                     try:
-                        aplay_def = subprocess.run(
-                            ["aplay", "-D", "default", "-r", "48000", "-f", "S16_LE", "-t", "raw"],
-                            input=pcm_48k,
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.PIPE,
-                            timeout=60,
-                        )
-                        if aplay_def.returncode == 0:
-                            return
-                    except Exception as e:
-                        logger.warning(f"aplay default playback exception: {e}")
+                        import numpy as np
+                        import sounddevice as sd
 
-                # 2. PortAudio / sounddevice fallback (resampled to 48kHz for hardware DAC)
-                import numpy as np
-                import sounddevice as sd
+                        if cached_pcm is not None:
+                            audio_arr = np.frombuffer(cached_pcm, dtype=np.int16)
+                            sr = 48000
+                        else:
+                            import wave
+                            with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+                                sr = wf.getframerate()
+                                frames = wf.readframes(wf.getnframes())
+                                audio_arr = np.frombuffer(frames, dtype=np.int16)
 
-                audio_48k = np.frombuffer(pcm_48k, dtype=np.int16)
-                sd.play(audio_48k, samplerate=48000)
-                sd.wait()
+                        sd.play(audio_arr, samplerate=sr)
+                        duration = len(audio_arr) / float(sr)
+                        time.sleep(duration + 0.1)
+                        sd.stop()
+                    except Exception as sd_err:
+                        logger.error(f"Mirror speaker sounddevice playback error: {sd_err}")
             except Exception as e:
                 logger.error(f"Mirror speaker audio playback error: {e}")
             finally:
@@ -541,11 +554,12 @@ class VoiceConciergeService:
 
     @classmethod
     def stop_playback(cls):
-        """Stops any active audio playback on mirror."""
+        """Stops any active audio playback on mirror immediately."""
         with cls._lock:
             cls._stop_requested = True
         if sys.platform.startswith("linux"):
             try:
+                subprocess.run(["pkill", "-f", "pw-play"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 subprocess.run(["pkill", "-f", "aplay"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except Exception:
                 pass

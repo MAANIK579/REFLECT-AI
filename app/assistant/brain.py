@@ -1469,7 +1469,7 @@ class VoiceBrain:
             if user_id != "guest":
                 pref = user.get("preferred_style", "Casual")
                 return f"You are recognized as {user_name}. Your preferred style is {pref}."
-            return "You are currently in Guest mode. Stand in front of the mirror camera or scan the QR code to log into your profile."
+            return "You are currently in Guest mode. Stand in front of the mirror camera or log into your profile in the AAINA companion app."
 
         # 4. Outfits & Clothing
         if any(w in q for w in ["what to wear", "what should i wear", "outfit", "recommendation", "cloth", "clothes", "wardrobe", "pehan", "kya pehnu", "shirt", "pant", "jacket"]):

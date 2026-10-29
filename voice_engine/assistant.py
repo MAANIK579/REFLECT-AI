@@ -312,26 +312,24 @@ def is_stop_command(text):
 
 WAKE_PHONETICS = (
     "hey aaina", "hey aania", "hey aina", "hey ayna", "hey ayina", "hey anna", "hey ana", "hey ina", "hey ena",
-    "hey ayana", "hey iana", "hey aana", "hey mirror", "hi aaina", "hi aania", "hi aina", "hi ayna",
-    "hello aaina", "hello aania", "hello aina", "ok aaina", "ok aania", "okay aaina", "okay aania",
-    "suno aaina", "suno aania", "sun aaina", "he aaina", "he aania", "he aina",
-    "hey in a", "hey i know", "hey eye know", "hey on a", "hey aye know", "hey i now",
-    "hey hyena", "hey arena", "hey china", "hey dino", "hey fiona", "fiona",
+    "hey ayana", "hey iana", "hey aana", "hey mirror", "hi aaina", "hi aania", "hi aina", "hi ayna", "hi anna", "hi ana",
+    "hello aaina", "hello aania", "hello aina", "ok aaina", "ok aania", "ok aina", "okay aaina", "okay aania", "okay aina",
+    "suno aaina", "suno aania", "suno aina", "sun aaina", "sun aina", "he aaina", "he aania", "he aina",
+    "hey in a", "hey i know", "hey eye know", "hey on a", "hey aye know", "hey i now", "hey i no", "hey i na", "hey aye na", "hey hi na",
+    "hey hyena", "hey arena", "hey china", "hey dino", "hey fiona",
     "hi in a", "hi i know", "hi eye know", "ok in a", "okay in a", "suno in a",
     "aaina", "aania", "aina", "ayna", "ayina", "anna", "ana", "ina", "ena",
     "ayana", "iana", "aana", "anya", "aanya", "ania", "hey anya", "hey aanya", "hey ania",
-    "in a", "i know", "eye know", "mirror", "reflect",
-    "here we go", "here and now", "here now", "hey now", "hi now", "yeah", "hey", "hi", "hello"
+    "mirror", "reflect"
 )
 
 WAKE_GRAMMAR_WORDS = [
-    "hey ana", "hey anna", "hey ina", "hey ena", "hey fiona",
+    "hey aaina", "hey aina", "hey ana", "hey anna", "hey ina", "hey ena", "hey fiona",
     "hey in a", "hey on a", "hey eye know", "hey i know", "hey i now", "hey hi know",
     "hey hyena", "hey arena", "hey china", "hey mirror", "hey reflect",
-    "hi ana", "hi anna", "hi ina", "hi fiona", "hi mirror",
-    "hello mirror", "hello anna",
-    "ana", "anna", "ina", "fiona", "mirror", "reflect",
-    "here we go", "here and now", "here", "now", "yeah", "hey", "hi", "hello",
+    "hi aaina", "hi aina", "hi ana", "hi anna", "hi ina", "hi fiona", "hi mirror",
+    "hello aaina", "hello aina", "hello mirror", "hello anna",
+    "aaina", "aina", "ana", "anna", "ina", "fiona", "mirror", "reflect",
     "[unk]"
 ]
 
@@ -365,7 +363,7 @@ def _wake_phrase_in_text(text, wake_phonetics=WAKE_PHONETICS):
         return True
 
     # If greeting preceded the split:
-    if len(words) <= 4 and any(w in ("hey", "hi", "ok", "okay", "hello", "sun", "suno", "he", "yeah") for w in words):
+    if len(words) <= 4 and any(w in ("hey", "hi", "ok", "okay", "hello", "sun", "suno", "he") for w in words):
         bigrams = [" ".join(words[i:i+2]) for i in range(len(words)-1)]
         if any(bg in wake_splits for bg in bigrams):
             return True
@@ -964,7 +962,7 @@ def handle_command(text):
             res = requests.post(
                 VOICE_ASK_URL,
                 json={"query": text, "user_id": active_user_id, "speak_mirror": False},
-                timeout=7,
+                timeout=12,
             )
             if res.status_code == 200:
                 data = res.json()
@@ -1184,8 +1182,8 @@ def main():
                         )
                         rem = re.sub(wake_strip_pat, "", w_text, flags=re.IGNORECASE).strip()
                         rem = re.sub(r"^(?:hey|hi|ok|okay|hello|sun|suno|he|yeah|mirror|reflect)\b[\s,\.\?-]*", "", rem, flags=re.IGNORECASE).strip()
-                        # Only treat as in-line command if user actually asked a real multi-word question in the same breath
-                        if rem and len(rem.split()) >= 2 and not _wake_phrase_in_text(rem):
+                        # Only treat as in-line command if user actually asked a real question in the same breath
+                        if rem and len(rem.split()) >= 1 and not _wake_phrase_in_text(rem):
                             inline_cmd = rem
                         else:
                             inline_cmd = ""
@@ -1300,9 +1298,9 @@ def main():
                             continue
 
                 # 3. Timeout handling
-                # If no words spoken at all within 4.5 seconds -> return to wake mode
-                if not has_words and elapsed > 4.5:
-                    print("No speech detected within 4.5s. Returning to wake mode.")
+                # If no words spoken at all within 6.0 seconds -> return to wake mode
+                if not has_words and elapsed > 6.0:
+                    print("No speech detected within 6.0s. Returning to wake mode.")
                     notify_ui("idle")
                     state["mode"] = "wake"
                     continue

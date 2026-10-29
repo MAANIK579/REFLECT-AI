@@ -13,7 +13,7 @@ import numpy as np
 
 from app.assistant.brain import VoiceBrain
 from app.dashboard.dashboard import app, _complete_enrollment_internal
-from app.dashboard.state import _pending_face_enrollment, _qr_register_state
+from app.dashboard.state import _pending_face_enrollment
 from app.database.database import init_db
 from app.database.repositories import UserRepository, SettingsRepository
 from app.config.settings import settings
@@ -171,9 +171,7 @@ class TestVoiceFaceEnrollment(unittest.TestCase):
         self.assertIsNotNone(u)
         self.assertEqual(u["name"], "Priya")
 
-    def test_voice_add_user_request_shows_registration_qr_for_60_seconds(self):
-        import app.dashboard.dashboard as d_mod
-
+    def test_voice_add_user_request_directs_to_web_app(self):
         SettingsRepository.set("privacy_mode", "false")
         response = self.client.post(
             "/api/voice/ask",
@@ -182,13 +180,11 @@ class TestVoiceFaceEnrollment(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
-        self.assertEqual(data["action"], "register_user_qr")
-        self.assertIn("within 60 seconds", data["reply"])
-        self.assertGreater(_qr_register_state["show_until"] - time.time(), 58)
+        self.assertEqual(data["action"], "register_user")
+        self.assertIn("/app", data["reply"])
 
         status = self.client.get("/api/status").get_json()
-        self.assertTrue(status["qr_register"]["show"])
-        self.assertTrue(status["qr_register"]["url"].endswith("/app"))
+        self.assertFalse(status["qr_register"]["show"])
         history = self.client.get("/api/voice/history").get_json()
         self.assertEqual(history["history"][0]["reply"], data["reply"])
 

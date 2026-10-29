@@ -471,7 +471,7 @@ class FaceRecognitionService:
                 pass
 
         threading.Thread(target=_post, daemon=True).start()
-        logger.info("👤 Unknown face detected — signaling dashboard to show registration QR.")
+        logger.info("👤 Unknown face detected in front of mirror.")
 
     def _notify_unknown_face_enrollment(self, embedding: np.ndarray, face_crop: Optional[np.ndarray]):
         """Buffers unknown face embedding and crop on the dashboard for interactive voice onboarding."""

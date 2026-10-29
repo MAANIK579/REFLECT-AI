@@ -1203,6 +1203,223 @@
     .dock-btn.active svg {
       transform: scale(1.1);
     }
+
+    /* ── Face Registration Modal ── */
+    .register-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(0, 0, 0, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s var(--smooth);
+    }
+    .register-modal-backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .register-modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #111116;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      max-height: 92vh;
+      max-height: 92dvh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      transform: translateY(16px) scale(0.97);
+      transition: transform 0.35s var(--spring);
+    }
+    .register-modal-backdrop.active .register-modal-card {
+      transform: translateY(0) scale(1);
+    }
+    .reg-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+    .reg-modal-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .reg-modal-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .biometric-box {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      background: #09090d;
+      border-radius: var(--radius-lg);
+      border: 2px dashed rgba(245, 158, 11, 0.35);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .biometric-box video,
+    .biometric-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .biometric-oval-frame {
+      position: absolute;
+      width: 140px;
+      height: 180px;
+      border: 2.5px solid var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 24px var(--primary-glow), inset 0 0 16px var(--primary-glow);
+      pointer-events: none;
+      animation: ovalPulse 2s infinite ease-in-out;
+    }
+    @keyframes ovalPulse {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+    .biometric-laser {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--primary-light), transparent);
+      box-shadow: 0 0 12px var(--primary);
+      animation: laserSweep 2s infinite linear;
+      pointer-events: none;
+    }
+    @keyframes laserSweep {
+      0% { top: 12%; opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { top: 88%; opacity: 0; }
+    }
+    .biometric-status-pill {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 20px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .scan-modes-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .btn-scan-mode {
+      padding: 9px 6px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-scan-mode:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+    .btn-scan-mode.active {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: var(--primary-light);
+    }
+    .btn-scan-mode svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+    .btn-snap-cta {
+      width: 100%;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border: none;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 16px var(--accent-emerald-glow);
+    }
+    .btn-reg-submit {
+      width: 100%;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--primary-gradient);
+      border: none;
+      color: #000;
+      font-weight: 800;
+      font-size: 0.92rem;
+      letter-spacing: 0.01em;
+      box-shadow: 0 4px 20px var(--primary-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-reg-submit:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .style-chips-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .style-chip {
+      padding: 7px 12px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .style-chip.active {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: var(--primary);
+      color: var(--primary-light);
+    }
   </style>
 </head>
 <body>
@@ -1262,6 +1479,13 @@
         <!-- Dynamically populated profiles -->
       </div>
 
+      <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+        <button class="btn-register-face btn-spring" onclick="openRegisterModal()" style="width: 100%; padding: 13px; border-radius: var(--radius-md); background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(217, 119, 6, 0.22)); border: 1px solid rgba(245, 158, 11, 0.4); color: var(--primary-light); font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;">
+          <svg style="width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.2;" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+          Register New Face Profile
+        </button>
+      </div>
+
       <button class="btn-guest-login btn-spring" onclick="loginAsUser('guest', 'Guest')">
         Continue as Guest
       </button>
@@ -1284,6 +1508,9 @@
         </div>
       </div>
       <div class="header-actions">
+        <button class="btn-icon-soft btn-spring" onclick="openRegisterModal()" title="Register New Face" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-subtle); color: var(--primary-light);">
+          <svg style="width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2;" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        </button>
         <div class="user-profile-pill">
           <img id="nav-user-avatar" src="/avatar/guest" alt="Avatar" />
           <span id="nav-user-name">Guest</span>
@@ -1522,6 +1749,84 @@
     </div>
   </div>
 
+  <!-- ============================================================
+       FACE REGISTRATION BIOMETRIC MODAL
+       ============================================================ -->
+  <div class="register-modal-backdrop" id="register-modal-backdrop">
+    <div class="register-modal-card">
+      <div class="reg-modal-header">
+        <div>
+          <div class="reg-modal-title">Register New Face</div>
+          <div class="reg-modal-sub">Scan your face to create an ambient mirror profile</div>
+        </div>
+        <button class="btn-icon-soft btn-spring" onclick="closeRegisterModal()" style="width: 32px; height: 32px; font-size: 1.1rem; line-height: 1;">✕</button>
+      </div>
+
+      <!-- Scan Mode Selector -->
+      <div class="scan-modes-row">
+        <button class="btn-scan-mode active" id="mode-btn-device" onclick="switchRegMode('device')">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Device Cam
+        </button>
+        <button class="btn-scan-mode" id="mode-btn-mirror" onclick="switchRegMode('mirror')">
+          <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Mirror Cam
+        </button>
+        <button class="btn-scan-mode" id="mode-btn-upload" onclick="switchRegMode('upload')">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Upload Photo
+        </button>
+      </div>
+
+      <!-- Biometric Viewport -->
+      <div class="biometric-box" id="reg-biometric-box">
+        <video id="reg-video" playsinline muted autoplay style="display: none;"></video>
+        <canvas id="reg-mirror-canvas" width="320" height="240" style="display: none; width: 100%; height: 100%; object-fit: cover;"></canvas>
+        <img id="reg-preview-img" alt="Captured Face" style="display: none;" />
+        <canvas id="reg-snap-canvas" width="640" height="480" style="display: none;"></canvas>
+
+        <div class="biometric-oval-frame" id="reg-oval"></div>
+        <div class="biometric-laser" id="reg-laser"></div>
+        <div class="biometric-status-pill" id="reg-status-pill">Position face inside oval</div>
+      </div>
+
+      <!-- Snap / Retake Buttons -->
+      <div id="reg-snap-actions">
+        <button class="btn-snap-cta btn-spring" id="btn-snap-face" onclick="snapFaceAction()">
+          <svg style="width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
+          <span id="btn-snap-text">Capture Face</span>
+        </button>
+        <button class="btn-secondary btn-spring" id="btn-retake-face" onclick="retakeFaceScan()" style="display: none; width: 100%; padding: 10px; margin-bottom: 14px;">
+          Retake Face Scan
+        </button>
+      </div>
+
+      <!-- Hidden file input for upload mode -->
+      <input type="file" id="reg-file-input" accept="image/*" capture="user" style="display: none;" onchange="handleRegFileSelected(event)" />
+
+      <!-- User Information Form -->
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-input" id="reg-name-input" placeholder="e.g. Alex" />
+      </div>
+
+      <div class="form-group" style="margin-bottom: 16px;">
+        <label class="form-label">Style Preference</label>
+        <div class="style-chips-row">
+          <div class="style-chip active" onclick="selectRegStyle(this, 'Classic')">Classic</div>
+          <div class="style-chip" onclick="selectRegStyle(this, 'Casual')">Casual</div>
+          <div class="style-chip" onclick="selectRegStyle(this, 'Minimalist')">Minimalist</div>
+          <div class="style-chip" onclick="selectRegStyle(this, 'Streetwear')">Streetwear</div>
+          <div class="style-chip" onclick="selectRegStyle(this, 'Business')">Business</div>
+        </div>
+      </div>
+
+      <button class="btn-reg-submit btn-spring" id="btn-submit-register" onclick="submitFaceRegistration()">
+        Register & Authenticate Face
+      </button>
+    </div>
+  </div>
+
   <script>
     /* ============================================================
        APPLICATION STATE & CONTROLLER
@@ -1630,8 +1935,7 @@
         grid.innerHTML = '';
 
         if (data.users && data.users.length > 0) {
-          const allowed = ['maanik', 'divya', 'daksh'];
-          data.users.filter(u => allowed.includes((u.id || '').toLowerCase())).forEach(u => {
+          data.users.filter(u => (u.id || '').toLowerCase() !== 'guest').forEach(u => {
             const btn = document.createElement('button');
             btn.className = 'gate-user-btn btn-spring';
             btn.onclick = () => loginAsUser(u.id, u.name);
@@ -1925,7 +2229,8 @@
       input.value = '';
       appendValetBubble(query, 'user');
 
-      const speakMirror = document.getElementById('valet-speak-mirror').checked;
+      const toggleEl = document.getElementById('valet-speak-mirror');
+      const speakMirror = toggleEl ? toggleEl.checked : true;
 
       try {
         const res = await fetch('/api/voice/ask', {
@@ -2084,6 +2389,274 @@
         fetchTelemetry();
         if (!activeUserId) checkMirrorStatus();
       }, 3500);
+    }
+
+    /* ============================================================
+       FACE REGISTRATION BIOMETRIC CONTROLLER
+       ============================================================ */
+    let currentRegMode = 'device';
+    let regVideoStream = null;
+    let regMirrorInterval = null;
+    let regCapturedBlob = null;
+    let regSelectedStyle = 'Classic';
+
+    function openRegisterModal() {
+      const modal = document.getElementById('register-modal-backdrop');
+      if (!modal) return;
+      modal.classList.add('active');
+
+      // Reset form & state
+      document.getElementById('reg-name-input').value = '';
+      regCapturedBlob = null;
+      regSelectedStyle = 'Classic';
+      document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('active'));
+      const firstChip = document.querySelector('.style-chip');
+      if (firstChip) firstChip.classList.add('active');
+
+      document.getElementById('btn-snap-face').style.display = 'flex';
+      document.getElementById('btn-retake-face').style.display = 'none';
+      document.getElementById('reg-submit-register') && (document.getElementById('reg-submit-register').disabled = false);
+
+      switchRegMode('device');
+    }
+
+    function closeRegisterModal() {
+      const modal = document.getElementById('register-modal-backdrop');
+      if (modal) modal.classList.remove('active');
+      stopRegStreams();
+    }
+
+    function stopRegStreams() {
+      if (regVideoStream) {
+        regVideoStream.getTracks().forEach(track => {
+          try { track.stop(); } catch (e) {}
+        });
+        regVideoStream = null;
+      }
+      if (regMirrorInterval) {
+        clearInterval(regMirrorInterval);
+        regMirrorInterval = null;
+      }
+      const video = document.getElementById('reg-video');
+      if (video) video.srcObject = null;
+    }
+
+    function selectRegStyle(el, style) {
+      regSelectedStyle = style;
+      document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('active'));
+      if (el) el.classList.add('active');
+    }
+
+    async function switchRegMode(mode) {
+      currentRegMode = mode;
+      stopRegStreams();
+
+      // Update button styles
+      document.getElementById('mode-btn-device')?.classList.toggle('active', mode === 'device');
+      document.getElementById('mode-btn-mirror')?.classList.toggle('active', mode === 'mirror');
+      document.getElementById('mode-btn-upload')?.classList.toggle('active', mode === 'upload');
+
+      const video = document.getElementById('reg-video');
+      const mirrorCanvas = document.getElementById('reg-mirror-canvas');
+      const previewImg = document.getElementById('reg-preview-img');
+      const statusPill = document.getElementById('reg-status-pill');
+      const snapBtnText = document.getElementById('btn-snap-text');
+      const snapBtn = document.getElementById('btn-snap-face');
+      const retakeBtn = document.getElementById('btn-retake-face');
+
+      video.style.display = 'none';
+      mirrorCanvas.style.display = 'none';
+      previewImg.style.display = 'none';
+      snapBtn.style.display = 'flex';
+      retakeBtn.style.display = 'none';
+
+      if (mode === 'device') {
+        snapBtnText.innerText = 'Capture Face';
+        statusPill.innerText = 'Connecting camera...';
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Device camera requires HTTPS; switching to Mirror Cam', 'info');
+          switchRegMode('mirror');
+          return;
+        }
+
+        try {
+          regVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+          video.srcObject = regVideoStream;
+          await video.play();
+          video.style.display = 'block';
+          statusPill.innerText = 'Position face inside oval';
+        } catch (err) {
+          console.warn('getUserMedia error', err);
+          showToast('Camera access unavailable; switching to Mirror Cam', 'info');
+          switchRegMode('mirror');
+        }
+      } else if (mode === 'mirror') {
+        snapBtnText.innerText = 'Snap from Mirror';
+        statusPill.innerText = 'Connecting to mirror camera...';
+        mirrorCanvas.style.display = 'block';
+
+        const ctx = mirrorCanvas.getContext('2d');
+        const fetchFrame = () => {
+          if (currentRegMode !== 'mirror' || !document.getElementById('register-modal-backdrop')?.classList.contains('active')) return;
+          const img = new Image();
+          img.onload = () => {
+            try { ctx.drawImage(img, 0, 0, mirrorCanvas.width, mirrorCanvas.height); } catch (e) {}
+          };
+          img.src = '/api/camera/frame?t=' + Date.now();
+        };
+
+        fetchFrame();
+        regMirrorInterval = setInterval(fetchFrame, 120);
+        statusPill.innerText = 'Look directly at mirror camera';
+      } else if (mode === 'upload') {
+        snapBtnText.innerText = 'Choose Photo';
+        statusPill.innerText = 'Select or take a portrait photo';
+        document.getElementById('reg-file-input').click();
+      }
+    }
+
+    async function snapFaceAction() {
+      const video = document.getElementById('reg-video');
+      const mirrorCanvas = document.getElementById('reg-mirror-canvas');
+      const previewImg = document.getElementById('reg-preview-img');
+      const statusPill = document.getElementById('reg-status-pill');
+      const snapBtn = document.getElementById('btn-snap-face');
+      const retakeBtn = document.getElementById('btn-retake-face');
+
+      if (currentRegMode === 'device') {
+        if (!video || !video.videoWidth) {
+          showToast('Camera feed not ready yet', 'error');
+          return;
+        }
+        const snapCanvas = document.getElementById('reg-snap-canvas');
+        snapCanvas.width = video.videoWidth;
+        snapCanvas.height = video.videoHeight;
+        const ctx = snapCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
+
+        snapCanvas.toBlob(blob => {
+          regCapturedBlob = blob;
+          previewImg.src = URL.createObjectURL(blob);
+          previewImg.style.display = 'block';
+          video.style.display = 'none';
+          snapBtn.style.display = 'none';
+          retakeBtn.style.display = 'block';
+          statusPill.innerText = 'Face snapshot captured';
+          stopRegStreams();
+        }, 'image/jpeg', 0.95);
+      } else if (currentRegMode === 'mirror') {
+        try {
+          statusPill.innerText = 'Capturing snapshot from mirror...';
+          const res = await fetch('/api/camera/frame?t=' + Date.now());
+          const blob = await res.blob();
+          regCapturedBlob = blob;
+          previewImg.src = URL.createObjectURL(blob);
+          previewImg.style.display = 'block';
+          mirrorCanvas.style.display = 'none';
+          snapBtn.style.display = 'none';
+          retakeBtn.style.display = 'block';
+          statusPill.innerText = 'Mirror snapshot captured';
+          stopRegStreams();
+        } catch (e) {
+          showToast('Failed to capture snapshot from mirror camera', 'error');
+        }
+      } else if (currentRegMode === 'upload') {
+        document.getElementById('reg-file-input').click();
+      }
+    }
+
+    function retakeFaceScan() {
+      regCapturedBlob = null;
+      document.getElementById('reg-preview-img').style.display = 'none';
+      document.getElementById('btn-snap-face').style.display = 'flex';
+      document.getElementById('btn-retake-face').style.display = 'none';
+      switchRegMode(currentRegMode);
+    }
+
+    function handleRegFileSelected(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      regCapturedBlob = file;
+      const reader = new FileReader();
+      reader.onload = (re) => {
+        const previewImg = document.getElementById('reg-preview-img');
+        previewImg.src = re.target.result;
+        previewImg.style.display = 'block';
+        document.getElementById('reg-video').style.display = 'none';
+        document.getElementById('reg-mirror-canvas').style.display = 'none';
+        document.getElementById('btn-snap-face').style.display = 'none';
+        document.getElementById('btn-retake-face').style.display = 'block';
+        document.getElementById('reg-status-pill').innerText = 'Portrait selected';
+        stopRegStreams();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function submitFaceRegistration() {
+      const nameInput = document.getElementById('reg-name-input');
+      const name = (nameInput?.value || '').trim();
+
+      if (!name || name.length < 2) {
+        showToast('Please enter your name', 'error');
+        nameInput?.focus();
+        return;
+      }
+
+      // If user hasn't snapped yet but device or mirror video is live, auto-snap now
+      if (!regCapturedBlob) {
+        if (currentRegMode === 'device' && regVideoStream) {
+          await snapFaceAction();
+          await new Promise(r => setTimeout(r, 200));
+        } else if (currentRegMode === 'mirror') {
+          await snapFaceAction();
+          await new Promise(r => setTimeout(r, 300));
+        }
+      }
+
+      if (!regCapturedBlob) {
+        showToast('Please capture or upload a face photo first', 'error');
+        return;
+      }
+
+      const submitBtn = document.getElementById('btn-submit-register');
+      const originalText = submitBtn.innerText;
+      submitBtn.disabled = true;
+      submitBtn.innerText = 'Scanning & Enrolling Face...';
+
+      const formData = new FormData();
+      formData.append('name', name);
+      formData.append('style_pref', regSelectedStyle);
+      formData.append('photo', regCapturedBlob, 'face.jpg');
+
+      try {
+        const res = await fetch('/api/user/register', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        submitBtn.disabled = false;
+        submitBtn.innerText = originalText;
+
+        if (res.status === 200 && data.status === 'ok') {
+          showToast(`Face enrolled successfully for ${data.user_name || name}!`, 'success');
+          closeRegisterModal();
+          await loadRegisteredUsers();
+          loginAsUser(data.user_id, data.user_name || name);
+        } else {
+          showToast(data.message || 'Registration failed. Ensure face is clearly visible.', 'error');
+        }
+      } catch (err) {
+        console.error('Registration network error', err);
+        submitBtn.disabled = false;
+        submitBtn.innerText = originalText;
+        showToast('Network error during registration. Please try again.', 'error');
+      }
     }
   </script>
 </body>

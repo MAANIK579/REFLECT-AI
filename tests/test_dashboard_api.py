@@ -256,8 +256,8 @@ class TestDashboardAPI(unittest.TestCase):
                 self.assertEqual(live_res.status_code, 200)
                 mock_speak.assert_called_once()
                 spoken_script = mock_speak.call_args[0][0]
-                self.assertIn("Direct style check: Navy Blue Shirt", spoken_script)
-                self.assertIn("Hello Dashboard User", spoken_script)
+                self.assertIn("Navy Blue Shirt", spoken_script)
+                self.assertIn("Dashboard User", spoken_script)
 
         # Style check is now marked complete and pending is False
         self.assertFalse(_session_style_check_pending.get("dash_user", False))
@@ -272,6 +272,37 @@ class TestDashboardAPI(unittest.TestCase):
                 )
                 self.assertEqual(live_res2.status_code, 200)
                 mock_speak.assert_not_called()
+
+    def test_guest_welcome_and_clothing_greeting(self):
+        from app.dashboard.state import _session_style_check_pending, _user_style_check_spoken
+        from app.assistant import VoiceConciergeService
+        import io
+
+        _session_style_check_pending.clear()
+        _user_style_check_spoken.clear()
+
+        # Switch to guest
+        res = self.client.post("/api/user/active", json={"userId": "guest"})
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(_session_style_check_pending.get("guest", False))
+
+        mock_assessment = {
+            "detected": {"name": "Green Shirt", "confidence": 0.95},
+            "advice": "Pair this green shirt with dark jeans.",
+            "top": "Green Shirt",
+        }
+        with patch("app.recommendations.MirrorStylist.assess_clothing", return_value=mock_assessment):
+            with patch.object(VoiceConciergeService, "play_on_mirror_async") as mock_speak:
+                live_res = self.client.post(
+                    "/api/mirror/clothing/live",
+                    data={"userId": "guest", "is_new_presence": "1", "image": (io.BytesIO(b"fake_jpeg"), "torso.jpg")},
+                    content_type="multipart/form-data"
+                )
+                self.assertEqual(live_res.status_code, 200)
+                mock_speak.assert_called_once()
+                spoken_script = mock_speak.call_args[0][0]
+                self.assertIn("Welcome to AAINA!", spoken_script)
+                self.assertIn("wearing a Green Shirt", spoken_script)
 
 
 if __name__ == "__main__":

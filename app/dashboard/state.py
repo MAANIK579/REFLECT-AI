@@ -95,14 +95,6 @@ _last_esp32_privacy: Optional[bool] = None
 _last_camera_seen: Optional[float] = None
 _last_motion_time: Optional[float] = None
 
-# QR registration state
-_qr_register_state: Dict[str, float] = {
-    "show_until": 0.0,
-    "cooldown_until": 0.0,
-}
-QR_DISPLAY_DURATION = 60
-QR_COOLDOWN = 30
-
 # Pending face enrollment state
 _pending_face_enrollment: Dict[str, Any] = {
     "embedding": None,

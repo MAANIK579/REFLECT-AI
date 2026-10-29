@@ -14,7 +14,6 @@ from app.dashboard.state import (
     _gesture_state,
     _voice_state,
     _last_assistant_reply,
-    _qr_register_state,
     _mobile_registration_url,
     _get_fresh_stylist_state,
     _live_grooming_state,
@@ -112,9 +111,9 @@ def status():
         "stylist": _get_fresh_stylist_state(active_user_id),
         "grooming": _live_grooming_state.get(active_user_id),
         "qr_register": {
-            "show": now < _qr_register_state["show_until"] and not privacy_mode,
-            "url": _mobile_registration_url() if now < _qr_register_state["show_until"] else None,
-            "expires_in": max(0, int(_qr_register_state["show_until"] - now)) if now < _qr_register_state["show_until"] else 0,
+            "show": False,
+            "url": None,
+            "expires_in": 0,
         },
         "sensors": _esp32_state,
         "system": {
