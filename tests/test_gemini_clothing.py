@@ -141,7 +141,7 @@ class TestGeminiClothingClassifier(unittest.TestCase):
             self.assertEqual(result["category"], "outerwear")
             self.assertEqual(result["sub_category"], "Jacket")
             self.assertEqual(result["color"], "Black")
-            self.assertEqual(result["model_engine"], "gemini-3.5-flash-lite")
+            self.assertEqual(result["model_engine"], "gemini-3.5-flash")
 
     def test_gemini_missing_api_key_falls_back_to_local(self):
         """When no API key is set, classification must seamlessly use local vision model."""

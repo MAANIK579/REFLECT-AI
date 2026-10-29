@@ -76,16 +76,16 @@ def extract_body_crops(frame: np.ndarray, face_box: np.ndarray) -> Tuple[Optiona
         x, y, w_box, h_box = map(int, face_box[:4])
 
         # 1. Topwear (chest and torso down towards waist)
-        # Width focused on chest & shoulders (2.0x face width)
-        torso_y1 = max(0, min(frame_h - 20, y + int(h_box * 0.85)))
-        torso_y2 = max(torso_y1 + 30, min(frame_h, y + int(h_box * 3.2)))
+        # Width focused on chest & shoulders (2.2x face width)
+        torso_y1 = max(0, min(frame_h - 20, y + int(h_box * 0.90)))
+        torso_y2 = max(torso_y1 + 40, min(frame_h, y + int(h_box * 3.4)))
         torso_cx = x + w_box / 2
-        torso_half_w = (w_box * 2.0) / 2
+        torso_half_w = (w_box * 2.2) / 2
         torso_x1 = max(0, min(frame_w, int(torso_cx - torso_half_w)))
         torso_x2 = max(0, min(frame_w, int(torso_cx + torso_half_w)))
 
         torso_crop = None
-        if (torso_y2 - torso_y1) >= 30 and (torso_x2 - torso_x1) >= 30:
+        if (torso_y2 - torso_y1) >= 40 and (torso_x2 - torso_x1) >= 40:
             torso_crop = frame[torso_y1:torso_y2, torso_x1:torso_x2]
 
         # 2. Bottomwear (waist down towards legs/thighs)
@@ -870,7 +870,7 @@ class FaceRecognitionService:
                                 torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
                                 logger.info("👕 Guest standing in front facing camera — clothing scan triggered!")
                                 self._notify_clothing(FALLBACK_USER_ID, torso_crop, legs_crop, head_crop, is_new_presence=True)
-                            elif (now - last_clothing_check_time > 15.0) and not getattr(self, "_clothing_in_progress", False):
+                            elif (now - last_clothing_check_time > 90.0) and not getattr(self, "_clothing_in_progress", False):
                                 last_clothing_check_time = now
                                 torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
                                 self._notify_clothing(FALLBACK_USER_ID, torso_crop, legs_crop, head_crop)
@@ -921,7 +921,7 @@ class FaceRecognitionService:
                         candidate_count = 0
                         unregistered_face_frames = 0
 
-                        if facing_camera and (now - last_clothing_check_time > 20.0) and not getattr(self, "_clothing_in_progress", False):
+                        if facing_camera and (now - last_clothing_check_time > 90.0) and not getattr(self, "_clothing_in_progress", False):
                             last_clothing_check_time = now
                             torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
                             self._notify_clothing(self.current_user, torso_crop, legs_crop, head_crop)

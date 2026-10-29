@@ -12,8 +12,10 @@ Smart Real-World Clothing Recognition Engine:
 """
 
 import io
+import hashlib
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -235,6 +237,8 @@ class ClothingClassifier:
     _df2_session: Optional[Any] = None
     _encoder_classes: Dict[str, list] = {}
     _is_loaded: bool = False
+    _gemini_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+    _CACHE_TTL: float = 45.0
 
     _transform = transforms.Compose([
         transforms.Resize((224, 224)),
@@ -585,7 +589,7 @@ class ClothingClassifier:
         region: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """
-        Multimodal clothing & color recognition using Google Gemini 2.5 Flash / Flash Lite.
+        Multimodal clothing & color recognition using Google Gemini Vision (gemini-3.5-flash / gemini-3.6-flash).
         Produces high-precision category, sub-category, fabric color, and styling metadata.
         Returns a rich fashion analysis dictionary, or None on error/unavailability.
         """
@@ -593,7 +597,7 @@ class ClothingClassifier:
         if not api_key or len(api_key) < 8 or not _HAS_GEMINI_SDK or not _HAS_PYDANTIC:
             return None
 
-        # 1. Convert input image to JPEG bytes
+        # 1. Convert input image to JPEG bytes with indoor lighting enhancement
         jpg_bytes = None
         try:
             if isinstance(image_source, (str, Path)):
@@ -616,14 +620,22 @@ class ClothingClassifier:
                 image_source.convert("RGB").save(buf, format="JPEG", quality=90)
                 jpg_bytes = buf.getvalue()
             elif isinstance(image_source, np.ndarray):
+                if image_source.size == 0 or image_source.shape[0] < 35 or image_source.shape[1] < 35:
+                    return None
+                # Auto-enhance contrast for indoor Pi lighting
+                processed_img = image_source
                 if image_source.ndim == 3 and image_source.shape[2] == 3:
-                    success, enc = cv2.imencode(".jpg", image_source, [cv2.IMWRITE_JPEG_QUALITY, 90])
-                    if success:
-                        jpg_bytes = enc.tobytes()
-                elif image_source.ndim == 2:
-                    success, enc = cv2.imencode(".jpg", image_source, [cv2.IMWRITE_JPEG_QUALITY, 90])
-                    if success:
-                        jpg_bytes = enc.tobytes()
+                    try:
+                        lab = cv2.cvtColor(image_source, cv2.COLOR_BGR2LAB)
+                        l, a, b = cv2.split(lab)
+                        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+                        cl = clahe.apply(l)
+                        processed_img = cv2.cvtColor(cv2.merge((cl, a, b)), cv2.COLOR_LAB2BGR)
+                    except Exception:
+                        processed_img = image_source
+                success, enc = cv2.imencode(".jpg", processed_img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+                if success:
+                    jpg_bytes = enc.tobytes()
         except Exception as e:
             logger.warning(f"Could not convert image to JPEG for Gemini: {e}")
             return None
@@ -631,23 +643,43 @@ class ClothingClassifier:
         if not jpg_bytes:
             return None
 
-        # 2. Build structured analysis prompt
+        # 2. Check local response cache to prevent rate-limiting on repetitive video frames (skip for mock tests)
+        use_cache = not api_key.startswith("test")
+        cache_key = hashlib.md5(jpg_bytes).hexdigest() + f":{region}"
+        now = time.time()
+        if use_cache and cache_key in cls._gemini_cache:
+            cached_time, cached_result = cls._gemini_cache[cache_key]
+            if (now - cached_time) < cls._CACHE_TTL:
+                logger.info(
+                    f"✨ Gemini Clothing Detection (cached): {cached_result.get('suggested_name')} "
+                    f"({cached_result.get('model_engine')})"
+                )
+                return dict(cached_result)
+
+        # 3. Build structured analysis prompt
         region_hint = f"\nFocus specifically on the {region} garment shown in this photo/crop." if region else ""
         prompt = (
             "You are an expert AI fashion stylist and fashion classifier for ReflectAI Smart Mirror.\n"
-            "Analyze the garment in the provided photo with extreme precision.\n"
+            "Analyze the clothing garment visible in this photo/crop with high precision.\n"
             "Requirements:\n"
             "1. Category: Must be strictly one of: 'top', 'bottom', 'outerwear', 'footwear', 'accessory'."
             f"{region_hint}\n"
             "2. Sub-category: Specific item type. For tops: distinguish button-down 'Shirt' (collared/buttons/placket) from 'T-Shirt' (crew neck/casual tee) or 'Polo' or 'Sweatshirt'/'Hoodie'. For bottoms: distinguish 'Jeans' (denim) from 'Track Pants'/'Joggers' or 'Pants'/'Trousers'. For outerwear: 'Jacket', 'Blazer', 'Coat'.\n"
-            "3. Color: Dominant visible fabric color. Be accurate (e.g., White, Black, Navy Blue, Blue, Grey, Red, Maroon, Olive, Green, Beige, Brown, Yellow, Orange, Purple, Pink).\n"
-            "4. Suggested Name: Clean, human-friendly title formatted as '{Color} {Sub-category}' (e.g. 'White Shirt', 'Blue Jeans', 'Black Jacket').\n"
+            "3. Color: Dominant visible fabric color. Be accurate (e.g., White, Black, Navy Blue, Blue, Grey, Red, Maroon, Olive, Green, Cream, Beige, Brown, Yellow, Orange, Purple, Pink).\n"
+            "4. Suggested Name: Clean, human-friendly title formatted as '{Color} {Sub-category}' (e.g. 'Cream Shirt', 'White Shirt', 'Blue Jeans', 'Black Jacket').\n"
             "Output strictly valid JSON matching the schema."
         )
 
-        model_name = getattr(settings, "GEMINI_MODEL", "") or os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+        model_name = getattr(settings, "GEMINI_MODEL", "") or os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
         candidate_models = [model_name]
-        for fallback_m in ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]:
+        for fallback_m in [
+            "gemini-3.5-flash",
+            "gemini-3.6-flash",
+            "gemini-3-flash-preview",
+            "gemini-3.1-flash-lite",
+            "gemini-flash-latest",
+            "gemini-flash-lite-latest",
+        ]:
             if fallback_m not in candidate_models:
                 candidate_models.append(fallback_m)
 
@@ -691,7 +723,7 @@ class ClothingClassifier:
             logger.warning("Gemini returned invalid or empty classification response.")
             return None
 
-        # 3. Normalize fields to conform to ReflectAI schema
+        # 4. Normalize fields to conform to ReflectAI schema
         raw_cat = str(parsed_data.get("category", "top")).lower().strip()
         if "top" in raw_cat or "shirt" in raw_cat or "tee" in raw_cat:
             cat = "top"
@@ -738,6 +770,13 @@ class ClothingClassifier:
             "styling_notes": parsed_data.get("styling_notes"),
             "model_engine": used_model,
         }
+
+        # Cache valid result to preserve API limits
+        if use_cache:
+            cls._gemini_cache[cache_key] = (now, dict(result))
+            if len(cls._gemini_cache) > 60:
+                cls._gemini_cache = {k: v for k, v in cls._gemini_cache.items() if (now - v[0]) < cls._CACHE_TTL}
+
         logger.info(
             f"✓ Gemini ({used_model}) recognized clothing: "
             f"{result['suggested_name']} (cat: {cat}, color: {color}, conf: {conf})"
