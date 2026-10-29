@@ -1377,6 +1377,29 @@
       margin-bottom: 14px;
       box-shadow: 0 4px 16px var(--accent-emerald-glow);
     }
+    .device-cam-icon-circle {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.16);
+      border: 2px solid var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary-light);
+      box-shadow: 0 0 20px var(--primary-glow);
+      transition: transform 0.2s var(--spring);
+    }
+    .device-cam-icon-circle:hover {
+      transform: scale(1.08);
+    }
+    .device-cam-icon-circle svg {
+      width: 28px;
+      height: 28px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
     .btn-reg-submit {
       width: 100%;
       padding: 14px;
@@ -1785,6 +1808,15 @@
         <img id="reg-preview-img" alt="Captured Face" style="display: none;" />
         <canvas id="reg-snap-canvas" width="640" height="480" style="display: none;"></canvas>
 
+        <!-- Native Device Cam Prompt (interactive on tap) -->
+        <div id="reg-device-prompt" onclick="triggerDeviceCamCapture()" style="display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; padding: 20px; z-index: 2;">
+          <div class="device-cam-icon-circle">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <div style="font-weight: 700; color: #fff; font-size: 0.95rem; margin-top: 10px;">Take Device Selfie</div>
+          <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 4px;">Tap here or click below to open your camera</div>
+        </div>
+
         <div class="biometric-oval-frame" id="reg-oval"></div>
         <div class="biometric-laser" id="reg-laser"></div>
         <div class="biometric-status-pill" id="reg-status-pill">Position face inside oval</div>
@@ -1801,8 +1833,9 @@
         </button>
       </div>
 
-      <!-- Hidden file input for upload mode -->
-      <input type="file" id="reg-file-input" accept="image/*" capture="user" style="display: none;" onchange="handleRegFileSelected(event)" />
+      <!-- Hidden file inputs for device camera & gallery upload -->
+      <input type="file" id="reg-device-cam-input" accept="image/*" capture="user" style="display: none;" onchange="handleDeviceCamCaptured(event)" />
+      <input type="file" id="reg-upload-file-input" accept="image/*" style="display: none;" onchange="handleDeviceCamCaptured(event)" />
 
       <!-- User Information Form -->
       <div class="form-group" style="margin-bottom: 12px;">
@@ -2415,7 +2448,11 @@
 
       document.getElementById('btn-snap-face').style.display = 'flex';
       document.getElementById('btn-retake-face').style.display = 'none';
-      document.getElementById('reg-submit-register') && (document.getElementById('reg-submit-register').disabled = false);
+      const submitBtn = document.getElementById('btn-submit-register');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = 'Register & Authenticate Face';
+      }
 
       switchRegMode('device');
     }
@@ -2447,6 +2484,22 @@
       if (el) el.classList.add('active');
     }
 
+    function triggerDeviceCamCapture() {
+      const input = document.getElementById('reg-device-cam-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    function triggerUploadFile() {
+      const input = document.getElementById('reg-upload-file-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
     async function switchRegMode(mode) {
       currentRegMode = mode;
       stopRegStreams();
@@ -2459,6 +2512,7 @@
       const video = document.getElementById('reg-video');
       const mirrorCanvas = document.getElementById('reg-mirror-canvas');
       const previewImg = document.getElementById('reg-preview-img');
+      const devicePrompt = document.getElementById('reg-device-prompt');
       const statusPill = document.getElementById('reg-status-pill');
       const snapBtnText = document.getElementById('btn-snap-text');
       const snapBtn = document.getElementById('btn-snap-face');
@@ -2467,33 +2521,47 @@
       video.style.display = 'none';
       mirrorCanvas.style.display = 'none';
       previewImg.style.display = 'none';
+      if (devicePrompt) devicePrompt.style.display = 'none';
       snapBtn.style.display = 'flex';
       retakeBtn.style.display = 'none';
 
       if (mode === 'device') {
-        snapBtnText.innerText = 'Capture Face';
-        statusPill.innerText = 'Connecting camera...';
-
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('Device camera requires HTTPS; switching to Mirror Cam', 'info');
-          switchRegMode('mirror');
-          return;
+        let hasGetUserMedia = false;
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+          hasGetUserMedia = true;
+        } else if (navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia) {
+          hasGetUserMedia = true;
         }
 
-        try {
-          regVideoStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-            audio: false
-          });
-          video.srcObject = regVideoStream;
-          await video.play();
-          video.style.display = 'block';
-          statusPill.innerText = 'Position face inside oval';
-        } catch (err) {
-          console.warn('getUserMedia error', err);
-          showToast('Camera access unavailable; switching to Mirror Cam', 'info');
-          switchRegMode('mirror');
+        if (hasGetUserMedia) {
+          snapBtnText.innerText = 'Capture Face';
+          statusPill.innerText = 'Starting device camera...';
+
+          try {
+            const constraints = {
+              video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+              audio: false
+            };
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+              regVideoStream = await navigator.mediaDevices.getUserMedia(constraints);
+            } else {
+              const legacyGUM = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+              regVideoStream = await new Promise((res, rej) => legacyGUM.call(navigator, constraints, res, rej));
+            }
+            video.srcObject = regVideoStream;
+            await video.play();
+            video.style.display = 'block';
+            statusPill.innerText = 'Position face inside oval';
+            return;
+          } catch (err) {
+            console.warn('Live getUserMedia stream not permitted or unavailable:', err);
+          }
         }
+
+        // Native Device Camera Fallback (always works on mobile/tablets & non-HTTPS LAN)
+        if (devicePrompt) devicePrompt.style.display = 'flex';
+        snapBtnText.innerText = 'Open Device Camera';
+        statusPill.innerText = 'Tap to take a selfie';
       } else if (mode === 'mirror') {
         snapBtnText.innerText = 'Snap from Mirror';
         statusPill.innerText = 'Connecting to mirror camera...';
@@ -2515,7 +2583,7 @@
       } else if (mode === 'upload') {
         snapBtnText.innerText = 'Choose Photo';
         statusPill.innerText = 'Select or take a portrait photo';
-        document.getElementById('reg-file-input').click();
+        triggerUploadFile();
       }
     }
 
@@ -2523,31 +2591,34 @@
       const video = document.getElementById('reg-video');
       const mirrorCanvas = document.getElementById('reg-mirror-canvas');
       const previewImg = document.getElementById('reg-preview-img');
+      const devicePrompt = document.getElementById('reg-device-prompt');
       const statusPill = document.getElementById('reg-status-pill');
       const snapBtn = document.getElementById('btn-snap-face');
       const retakeBtn = document.getElementById('btn-retake-face');
 
       if (currentRegMode === 'device') {
-        if (!video || !video.videoWidth) {
-          showToast('Camera feed not ready yet', 'error');
-          return;
-        }
-        const snapCanvas = document.getElementById('reg-snap-canvas');
-        snapCanvas.width = video.videoWidth;
-        snapCanvas.height = video.videoHeight;
-        const ctx = snapCanvas.getContext('2d');
-        ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
+        if (regVideoStream && video && video.videoWidth > 0 && video.style.display !== 'none') {
+          const snapCanvas = document.getElementById('reg-snap-canvas');
+          snapCanvas.width = video.videoWidth;
+          snapCanvas.height = video.videoHeight;
+          const ctx = snapCanvas.getContext('2d');
+          ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
 
-        snapCanvas.toBlob(blob => {
-          regCapturedBlob = blob;
-          previewImg.src = URL.createObjectURL(blob);
-          previewImg.style.display = 'block';
-          video.style.display = 'none';
-          snapBtn.style.display = 'none';
-          retakeBtn.style.display = 'block';
-          statusPill.innerText = 'Face snapshot captured';
-          stopRegStreams();
-        }, 'image/jpeg', 0.95);
+          snapCanvas.toBlob(blob => {
+            regCapturedBlob = blob;
+            previewImg.src = URL.createObjectURL(blob);
+            previewImg.style.display = 'block';
+            video.style.display = 'none';
+            if (devicePrompt) devicePrompt.style.display = 'none';
+            snapBtn.style.display = 'none';
+            retakeBtn.style.display = 'block';
+            statusPill.innerText = 'Face snapshot captured';
+            stopRegStreams();
+          }, 'image/jpeg', 0.95);
+        } else {
+          // Native device camera capture
+          triggerDeviceCamCapture();
+        }
       } else if (currentRegMode === 'mirror') {
         try {
           statusPill.innerText = 'Capturing snapshot from mirror...';
@@ -2565,19 +2636,22 @@
           showToast('Failed to capture snapshot from mirror camera', 'error');
         }
       } else if (currentRegMode === 'upload') {
-        document.getElementById('reg-file-input').click();
+        triggerUploadFile();
       }
     }
 
     function retakeFaceScan() {
       regCapturedBlob = null;
-      document.getElementById('reg-preview-img').style.display = 'none';
-      document.getElementById('btn-snap-face').style.display = 'flex';
-      document.getElementById('btn-retake-face').style.display = 'none';
+      const previewImg = document.getElementById('reg-preview-img');
+      if (previewImg) previewImg.style.display = 'none';
+      const snapBtn = document.getElementById('btn-snap-face');
+      if (snapBtn) snapBtn.style.display = 'flex';
+      const retakeBtn = document.getElementById('btn-retake-face');
+      if (retakeBtn) retakeBtn.style.display = 'none';
       switchRegMode(currentRegMode);
     }
 
-    function handleRegFileSelected(e) {
+    function handleDeviceCamCaptured(e) {
       const file = e.target.files[0];
       if (!file) return;
 
@@ -2585,13 +2659,21 @@
       const reader = new FileReader();
       reader.onload = (re) => {
         const previewImg = document.getElementById('reg-preview-img');
+        const video = document.getElementById('reg-video');
+        const mirrorCanvas = document.getElementById('reg-mirror-canvas');
+        const devicePrompt = document.getElementById('reg-device-prompt');
+        const snapBtn = document.getElementById('btn-snap-face');
+        const retakeBtn = document.getElementById('btn-retake-face');
+        const statusPill = document.getElementById('reg-status-pill');
+
         previewImg.src = re.target.result;
         previewImg.style.display = 'block';
-        document.getElementById('reg-video').style.display = 'none';
-        document.getElementById('reg-mirror-canvas').style.display = 'none';
-        document.getElementById('btn-snap-face').style.display = 'none';
-        document.getElementById('btn-retake-face').style.display = 'block';
-        document.getElementById('reg-status-pill').innerText = 'Portrait selected';
+        if (video) video.style.display = 'none';
+        if (mirrorCanvas) mirrorCanvas.style.display = 'none';
+        if (devicePrompt) devicePrompt.style.display = 'none';
+        if (snapBtn) snapBtn.style.display = 'none';
+        if (retakeBtn) retakeBtn.style.display = 'block';
+        if (statusPill) statusPill.innerText = 'Selfie captured';
         stopRegStreams();
       };
       reader.readAsDataURL(file);
