@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.config.settings import settings
 from app.dashboard.dashboard import app
 from app.database.database import init_db
-from app.database.repositories import UserRepository, ReminderRepository, SettingsRepository
+from app.database.repositories import UserRepository, ReminderRepository, SettingsRepository, WardrobeRepository
 
 
 class TestMobileAPI(unittest.TestCase):
@@ -164,6 +164,52 @@ class TestMobileAPI(unittest.TestCase):
             data = res_match.get_json()
             self.assertEqual(data["status"], "ok")
             self.assertEqual(data["user"]["id"], "maanik")
+
+    def test_user_register_scans_clothing_and_updates_mirror_and_app(self):
+        from unittest.mock import patch
+        mock_assessment = {
+            "detected": {
+                "name": "Emerald Green Shirt",
+                "category": "top",
+                "color": "Green",
+                "confidence": 0.88,
+            },
+            "advice": "Pair with charcoal trousers.",
+            "top": "Emerald Green Shirt",
+        }
+        with patch("app.dashboard.blueprints.face_api._enroll_face", return_value=True):
+            with patch("app.recommendations.MirrorStylist.assess_clothing", return_value=mock_assessment):
+                res = self.client.post(
+                    "/api/user/register",
+                    data={
+                        "name": "Rohan Verma",
+                        "preferred_style": "Streetwear",
+                        "photo": (io.BytesIO(b"fake_jpeg_data"), "selfie.jpg"),
+                        "switch_now": "true",
+                    },
+                    content_type="multipart/form-data",
+                )
+                self.assertEqual(res.status_code, 200)
+                data = res.get_json()
+                self.assertEqual(data["status"], "ok")
+                self.assertEqual(data["user_id"], "rohan_verma")
+                self.assertEqual(data["detected_clothing"], "Emerald Green Shirt")
+
+                # Verify wardrobe closet contains scanned clothing
+                user_items = WardrobeRepository.list_for_user("rohan_verma")
+                item_names = [it["name"] for it in user_items]
+                self.assertIn("Emerald Green Shirt", item_names)
+
+                # Verify /api/status telemetry returns the clothing to mirror and app
+                status_res = self.client.get("/api/status")
+                self.assertEqual(status_res.status_code, 200)
+                status_data = status_res.get_json()
+                self.assertEqual(status_data["user"]["id"], "rohan_verma")
+                self.assertEqual(status_data["wearing"], "Emerald Green Shirt")
+                self.assertEqual(status_data["stylist"]["detected"]["name"], "Emerald Green Shirt")
+
+                # Cleanup
+                self.client.post("/api/user/delete/rohan_verma")
 
 
 if __name__ == "__main__":

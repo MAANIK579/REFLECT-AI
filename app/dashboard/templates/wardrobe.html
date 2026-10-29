@@ -2405,7 +2405,7 @@
         }
 
         // Live detected clothing
-        const wearing = data.wearing || data.wardrobe_wearing || data.current_clothing;
+        const wearing = data.wearing || data.wardrobe_wearing || data.current_clothing || (data.stylist && data.stylist.detected && data.stylist.detected.name);
         if (wearing) {
           document.getElementById('tele-wearing').innerText = wearing;
         } else {
@@ -2726,10 +2726,17 @@
         submitBtn.innerText = originalText;
 
         if (res.status === 200 && data.status === 'ok') {
-          showToast(`Face enrolled successfully for ${data.user_name || name}!`, 'success');
+          const clothMsg = data.detected_clothing ? ` • Scanned: ${data.detected_clothing}` : '';
+          showToast(`Face enrolled for ${data.user_name || name}!${clothMsg}`, 'success');
+          if (data.detected_clothing) {
+            const teleEl = document.getElementById('tele-wearing');
+            if (teleEl) teleEl.innerText = data.detected_clothing;
+          }
           closeRegisterModal();
           await loadRegisteredUsers();
-          loginAsUser(data.user_id, data.user_name || name);
+          await loginAsUser(data.user_id, data.user_name || name);
+          loadWardrobe();
+          fetchTelemetry();
         } else {
           showToast(data.message || 'Registration failed. Ensure face is clearly visible.', 'error');
         }

@@ -439,7 +439,7 @@ async function updateStatus() {
     const liveClothingCardEl = document.getElementById('live-clothing-card');
     const liveClothingTextEl = document.getElementById('live-clothing-text');
     const invalidClothingTerms = ['uncertain', 'unclear', 'not detected', 'neutral top', 'topwear'];
-    const detectedName = (data.stylist && data.stylist.detected && data.stylist.detected.name) || '';
+    const detectedName = (data.stylist && data.stylist.detected && data.stylist.detected.name) || data.wearing || data.wardrobe_wearing || '';
     const isClothingInvalid = !detectedName || invalidClothingTerms.some(term => detectedName.toLowerCase().includes(term));
 
     if (!isClothingInvalid) {

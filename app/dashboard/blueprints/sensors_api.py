@@ -99,6 +99,11 @@ def status():
         camera_status_str = "disconnected"
         camera_mock = False
 
+    fresh_stylist = _get_fresh_stylist_state(active_user_id)
+    wearing_name = None
+    if fresh_stylist and fresh_stylist.get("detected"):
+        wearing_name = fresh_stylist["detected"].get("name")
+
     return jsonify({
         "server_time": int(st.get_real_timestamp() * 1000),
         "user": {
@@ -108,7 +113,10 @@ def status():
         "privacy_mode": privacy_mode,
         "voice": _voice_state,
         "gesture": dict(_gesture_state),
-        "stylist": _get_fresh_stylist_state(active_user_id),
+        "stylist": fresh_stylist,
+        "wearing": wearing_name,
+        "wardrobe_wearing": wearing_name,
+        "current_clothing": wearing_name,
         "grooming": _live_grooming_state.get(active_user_id),
         "qr_register": {
             "show": False,

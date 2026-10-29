@@ -370,6 +370,9 @@ def api_user_register():
             photo_bytes = None
 
     has_face = False
+    detected_clothing = None
+    advice_text = None
+
     if photo_bytes:
         has_face = _enroll_face(user_id, photo_bytes)
         if not has_face:
@@ -378,12 +381,71 @@ def api_user_register():
                 "error": "No clear face detected in the scan. Please ensure your face is well-lit and looking directly at the camera."
             }), 400
 
+        # Scan clothing right then and there from the registration photo
+        try:
+            from app.recommendations import MirrorStylist, ClothingClassifier
+            from app.dashboard.state import (
+                _live_stylist_state,
+                _live_stylist_last_updated,
+                _clothing_history,
+                _session_style_check_pending,
+                _user_style_check_spoken,
+                _voice_state,
+            )
+            from collections import deque
+
+            # Seed starter wardrobe first if user's closet is empty
+            WardrobeRepository.seed_starter_wardrobe(user_id)
+
+            assessment = MirrorStylist.assess_clothing(user_id=user_id, image_top_bytes=photo_bytes)
+            detected_obj = assessment.get("detected") or {}
+            det_name = detected_obj.get("name")
+            det_cat = (detected_obj.get("category") or "top").lower()
+            det_color = (detected_obj.get("color") or "Neutral").title()
+
+            if det_name and det_name not in ("Clothing not detected", "Detection uncertain", "Clothing unclear"):
+                detected_clothing = det_name
+                advice_text = assessment.get("advice")
+
+                # Save scanned garment photo into user's wardrobe folder
+                garment_img_fn = None
+                try:
+                    user_dir = WARDROBE_IMAGE_DIR / user_id
+                    user_dir.mkdir(parents=True, exist_ok=True)
+                    garment_img_fn = f"scanned_{uuid.uuid4().hex[:8]}.jpg"
+                    with open(str(user_dir / garment_img_fn), "wb") as f_g:
+                        f_g.write(photo_bytes)
+                except Exception as e_w:
+                    logger.warning(f"Could not save scanned garment photo: {e_w}")
+
+                WardrobeRepository.add_item(
+                    user_id=user_id,
+                    name=det_name,
+                    category=det_cat if det_cat in ("top", "bottom", "outerwear", "footwear", "accessory") else "top",
+                    color=det_color,
+                    weather="any",
+                    occasion="casual",
+                    image_filename=garment_img_fn,
+                )
+                logger.info(f"Registered user's scanned garment added to wardrobe: {det_name}")
+
+                # Update live stylist state in memory so mirror and app both show it immediately
+                _live_stylist_state[user_id] = assessment
+                _live_stylist_last_updated[user_id] = time.time()
+                if user_id not in _clothing_history:
+                    _clothing_history[user_id] = deque(maxlen=4)
+                _clothing_history[user_id].append(detected_obj)
+        except Exception as e_stylist:
+            logger.warning(f"Clothing scan during registration failed: {e_stylist}")
+    else:
+        WardrobeRepository.seed_starter_wardrobe(user_id)
+
     profiles = _load_profiles_json()
     profiles[user_id] = {
         "id": user_id,
         "name": name.upper(),
         "greeting_name": name.upper(),
-        "outfit": ["Black T-Shirt", "Blue Jeans", "White Sneakers"],
+        "outfit": [detected_clothing or "Black T-Shirt", "Blue Jeans", "White Sneakers"],
         "hair": hair_preference,
         "calendar": [],
         "news": [
@@ -408,13 +470,57 @@ def api_user_register():
         SettingsRepository.set("active_user", user_id)
         logger.info(f"Active user switched to newly registered user: {user_id}")
 
+        if _face_camera_service:
+            _face_camera_service.current_user = user_id
+
+        # Trigger voice concierge greeting on mirror speaker if clothing was detected
+        if detected_clothing:
+            try:
+                from app.assistant import VoiceConciergeService
+                from app.dashboard.state import _voice_state, _user_style_check_spoken, _session_style_check_pending
+
+                garment = detected_clothing.strip()
+                lower_g = garment.lower()
+                if lower_g.endswith("s") and not lower_g.endswith("ss") and not lower_g.endswith("is"):
+                    clothing_phrase = garment
+                elif lower_g and lower_g[0] in "aeiou":
+                    clothing_phrase = f"an {garment}"
+                else:
+                    clothing_phrase = f"a {garment}"
+
+                advice_suffix = f" {advice_text}" if advice_text else ""
+                spoken_script = f"Welcome to AAINA, {name}! I see you are wearing {clothing_phrase}.{advice_suffix}"
+
+                def on_start(t):
+                    _voice_state["state"] = "speaking"
+                    _voice_state["text"] = "Live Stylist Advice"
+                    _voice_state["reply"] = t
+
+                def on_finish():
+                    _voice_state["state"] = "idle"
+                    _voice_state["text"] = ""
+                    _voice_state["reply"] = ""
+
+                VoiceConciergeService.play_on_mirror_async(
+                    spoken_script,
+                    user_id=user_id,
+                    on_start=on_start,
+                    on_finish=on_finish,
+                )
+                _session_style_check_pending[user_id] = False
+                _user_style_check_spoken[user_id] = time.time()
+            except Exception as e_v:
+                logger.warning(f"Failed to play registered stylist speech: {e_v}")
+
     return jsonify({
         "status": "ok",
         "user_id": user_id,
         "name": name,
         "has_face": has_face,
         "active": switch_now,
-        "message": f"User '{name}' registered successfully!"
+        "detected_clothing": detected_clothing,
+        "advice": advice_text,
+        "message": f"User '{name}' registered! Scanned clothing: {detected_clothing or 'analyzed'}."
     })
 
 
