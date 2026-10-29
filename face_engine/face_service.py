@@ -153,6 +153,61 @@ def match_face(
     return best_id, best_score
 
 
+def is_standing_and_facing_camera(face: np.ndarray, frame_w: int, frame_h: int) -> bool:
+    """
+    Checks if a detected face belongs to a person standing in front of the camera
+    and facing towards the camera (not turned away, looking down, or far in the background).
+    Uses the 5 facial landmarks from YuNet (right eye, left eye, nose, right mouth, left mouth).
+    """
+    if face is None or len(face) < 14:
+        return False
+
+    fx, fy, fw, fh = float(face[0]), float(face[1]), float(face[2]), float(face[3])
+
+    # 1. Size check: must be standing in front of the camera (not far background)
+    min_face_size = min(frame_w, frame_h) * 0.08
+    if fw < min_face_size or fh < min_face_size:
+        return False
+
+    # 2. Position check: must be in the central region in front of mirror
+    cx = fx + fw / 2.0
+    cy = fy + fh / 2.0
+    if cx < frame_w * 0.10 or cx > frame_w * 0.90 or cy < frame_h * 0.05 or cy > frame_h * 0.95:
+        return False
+
+    # 3. Facial landmarks for orientation / pose:
+    rex, rey = float(face[4]), float(face[5])
+    lex, ley = float(face[6]), float(face[7])
+    nx, ny = float(face[8]), float(face[9])
+    rmx, rmy = float(face[10]), float(face[11])
+    lmx, lmy = float(face[12]), float(face[13])
+
+    # Eye separation:
+    min_eye_x = min(rex, lex)
+    max_eye_x = max(rex, lex)
+    eye_dist = max_eye_x - min_eye_x
+    if eye_dist <= (fw * 0.16):
+        return False
+
+    # Roll angle: head should not be tilted sideways > ~30 degrees
+    eye_tilt = abs(ley - rey)
+    if (eye_tilt / eye_dist) > 0.55:
+        return False
+
+    # Yaw angle: horizontal nose position between eyes
+    nose_ratio = (nx - min_eye_x) / eye_dist
+    if nose_ratio < 0.18 or nose_ratio > 0.82:
+        return False
+
+    # Pitch angle: eyes above nose, nose above mouth
+    avg_eye_y = (rey + ley) / 2.0
+    avg_mouth_y = (rmy + lmy) / 2.0
+    if not (avg_eye_y < ny < avg_mouth_y):
+        return False
+
+    return True
+
+
 class FaceRecognitionService:
     """
     Motion-Aware Face Recognition Service for ReflectAI.
@@ -441,7 +496,7 @@ class FaceRecognitionService:
         logger.info("👤 Unknown face detected — buffered embedding and triggered voice onboarding prompt.")
 
 
-    def _notify_clothing(self, user_id: str, torso_crop, legs_crop, head_crop):
+    def _notify_clothing(self, user_id: str, torso_crop, legs_crop, head_crop, is_new_presence: bool = False):
         """Sends extracted body crops to MirrorStylist for live outfit classification."""
         if torso_crop is None and legs_crop is None and head_crop is None:
             return
@@ -468,7 +523,10 @@ class FaceRecognitionService:
 
                 if files:
                     url = f"http://{self.api_host}/api/mirror/clothing/live"
-                    requests.post(url, data={"userId": user_id}, files=files, timeout=15)
+                    post_data = {"userId": user_id}
+                    if is_new_presence:
+                        post_data["is_new_presence"] = "1"
+                    requests.post(url, data=post_data, files=files, timeout=15)
             except Exception as e:
                 logger.debug(f"Failed to post live clothing crops: {e}")
             finally:
@@ -690,6 +748,7 @@ class FaceRecognitionService:
             aligned = None
             valid_faces = []
             face = None
+            facing_camera = False
 
             scale_x = fw / float(det_w)
             scale_y = fh / float(det_h)
@@ -711,6 +770,8 @@ class FaceRecognitionService:
                         face[lk] *= scale_x
                         face[lk + 1] *= scale_y
 
+                    facing_camera = is_standing_and_facing_camera(face, fw, fh)
+
                     try:
                         aligned = recognizer.alignCrop(frame, face)
                         feat = recognizer.feature(aligned)
@@ -724,8 +785,13 @@ class FaceRecognitionService:
                     py = int(small_face[1])
                     pw_box = int(small_face[2])
                     ph_box = int(small_face[3])
-                    box_color = (0, 230, 115) if detected_user else (50, 180, 240)
-                    label = (self.profiles.get(detected_user, {}).get("name", detected_user) if detected_user else "Scanning").title()
+                    if detected_user:
+                        box_color = (0, 230, 115)
+                    elif facing_camera:
+                        box_color = (50, 180, 240)
+                    else:
+                        box_color = (120, 120, 120)
+                    label = (self.profiles.get(detected_user, {}).get("name", detected_user) if detected_user else ("Guest" if facing_camera else "Scanning")).title()
                     self._tracked_face = {
                         "box": (px, py, pw_box, ph_box),
                         "color": box_color,
@@ -740,8 +806,9 @@ class FaceRecognitionService:
                 candidate_user = None
                 candidate_count = 0
                 unregistered_face_frames = 0
-                unknown_face_first_seen = None
-                last_clothing_check_time = 0.0
+                if (now - self.last_face_time) > 4.0:
+                    unknown_face_first_seen = None
+                    last_clothing_check_time = 0.0
 
                 if (
                     self.current_user != FALLBACK_USER_ID
@@ -759,42 +826,54 @@ class FaceRecognitionService:
 
                 if self.current_user == FALLBACK_USER_ID:
                     if detected_user is not None:
-                        if detected_user == candidate_user:
-                            candidate_count += 1
-                        else:
-                            candidate_user = detected_user
-                            candidate_count = 1
+                        if facing_camera:
+                            if detected_user == candidate_user:
+                                candidate_count += 1
+                            else:
+                                candidate_user = detected_user
+                                candidate_count = 1
 
-                        if candidate_count >= self.confirm_frames:
-                            self.current_user = candidate_user
-                            self.last_active_user_seen_time = now
+                            if candidate_count >= self.confirm_frames:
+                                self.current_user = candidate_user
+                                self.last_active_user_seen_time = now
+                                candidate_user = None
+                                candidate_count = 0
+                                unregistered_face_frames = 0
+                                unknown_face_first_seen = None
+
+                                profile_name = self.profiles.get(self.current_user, {}).get("name", self.current_user.title())
+                                logger.info(f"✨ Face Recognized: {profile_name} (score={best_score:.3f}) — Loading user data!")
+                                self.camera_status = f"recognized: {profile_name}"
+                                self._notify_mirror(self.current_user, name=profile_name)
+
+                                last_clothing_check_time = now
+                                torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
+                                self._notify_clothing(self.current_user, torso_crop, legs_crop, head_crop, is_new_presence=True)
+                        else:
                             candidate_user = None
                             candidate_count = 0
-                            unregistered_face_frames = 0
-                            unknown_face_first_seen = None
-
-                            profile_name = self.profiles.get(self.current_user, {}).get("name", self.current_user.title())
-                            logger.info(f"✨ Face Recognized: {profile_name} (score={best_score:.3f}) — Loading user data!")
-                            self.camera_status = f"recognized: {profile_name}"
-                            self._notify_mirror(self.current_user, name=profile_name)
-
-                            last_clothing_check_time = now
-                            torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
-                            self._notify_clothing(self.current_user, torso_crop, legs_crop, head_crop)
                     else:
                         candidate_user = None
                         candidate_count = 0
 
-                        if unknown_face_first_seen is None:
-                            unknown_face_first_seen = now
-                            last_clothing_check_time = now
-                            torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
-                            logger.info("👕 New person detected in front of mirror — immediate clothing scan triggered!")
-                            self._notify_clothing(FALLBACK_USER_ID, torso_crop, legs_crop, head_crop)
-                        elif (now - last_clothing_check_time > 12.0) and not getattr(self, "_clothing_in_progress", False):
-                            last_clothing_check_time = now
-                            torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
-                            self._notify_clothing(FALLBACK_USER_ID, torso_crop, legs_crop, head_crop)
+                        # Greet ONLY when someone is standing in front facing towards the camera!
+                        if facing_camera:
+                            unregistered_face_frames += 1
+                        else:
+                            unregistered_face_frames = 0
+
+                        # Require at least 3 consecutive frames (~0.5s) of standing in front and facing camera
+                        if unregistered_face_frames >= 3:
+                            if unknown_face_first_seen is None:
+                                unknown_face_first_seen = now
+                                last_clothing_check_time = now
+                                torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
+                                logger.info("👕 Guest standing in front facing camera — clothing scan triggered!")
+                                self._notify_clothing(FALLBACK_USER_ID, torso_crop, legs_crop, head_crop, is_new_presence=True)
+                            elif (now - last_clothing_check_time > 15.0) and not getattr(self, "_clothing_in_progress", False):
+                                last_clothing_check_time = now
+                                torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
+                                self._notify_clothing(FALLBACK_USER_ID, torso_crop, legs_crop, head_crop)
 
                         unknown_duration = (now - unknown_face_first_seen) if unknown_face_first_seen else 0.0
                         if (
@@ -808,29 +887,33 @@ class FaceRecognitionService:
                                 self._notify_unknown_face_enrollment(feat, aligned)
                 else:
                     if detected_user is not None and detected_user != self.current_user:
-                        if detected_user == candidate_user:
-                            candidate_count += 1
-                        else:
-                            candidate_user = detected_user
-                            candidate_count = 1
+                        if facing_camera:
+                            if detected_user == candidate_user:
+                                candidate_count += 1
+                            else:
+                                candidate_user = detected_user
+                                candidate_count = 1
 
-                        if candidate_count >= self.confirm_frames:
-                            old_user = self.current_user
-                            self.current_user = candidate_user
-                            self.last_active_user_seen_time = now
+                            if candidate_count >= self.confirm_frames:
+                                old_user = self.current_user
+                                self.current_user = candidate_user
+                                self.last_active_user_seen_time = now
+                                candidate_user = None
+                                candidate_count = 0
+                                unregistered_face_frames = 0
+                                unknown_face_first_seen = None
+
+                                profile_name = self.profiles.get(self.current_user, {}).get("name", self.current_user.title())
+                                logger.info(f"✨ Switching active user: '{old_user}' -> '{profile_name}' (score={best_score:.3f})")
+                                self.camera_status = f"recognized: {profile_name}"
+                                self._notify_mirror(self.current_user, name=profile_name)
+
+                                last_clothing_check_time = now
+                                torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
+                                self._notify_clothing(self.current_user, torso_crop, legs_crop, head_crop, is_new_presence=True)
+                        else:
                             candidate_user = None
                             candidate_count = 0
-                            unregistered_face_frames = 0
-                            unknown_face_first_seen = None
-
-                            profile_name = self.profiles.get(self.current_user, {}).get("name", self.current_user.title())
-                            logger.info(f"✨ Switching active user: '{old_user}' -> '{profile_name}' (score={best_score:.3f})")
-                            self.camera_status = f"recognized: {profile_name}"
-                            self._notify_mirror(self.current_user, name=profile_name)
-
-                            last_clothing_check_time = now
-                            torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
-                            self._notify_clothing(self.current_user, torso_crop, legs_crop, head_crop)
 
                     elif detected_user == self.current_user:
                         self.last_active_user_seen_time = now
@@ -838,7 +921,7 @@ class FaceRecognitionService:
                         candidate_count = 0
                         unregistered_face_frames = 0
 
-                        if (now - last_clothing_check_time > 15.0) and not getattr(self, "_clothing_in_progress", False):
+                        if facing_camera and (now - last_clothing_check_time > 20.0) and not getattr(self, "_clothing_in_progress", False):
                             last_clothing_check_time = now
                             torso_crop, legs_crop, head_crop = extract_body_crops(frame, face)
                             self._notify_clothing(self.current_user, torso_crop, legs_crop, head_crop)
@@ -884,12 +967,16 @@ class FaceRecognitionService:
 
     def _privacy_mode_enabled(self) -> bool:
         try:
-            response = requests.get(f"http://{self.api_host}/api/privacy/status", timeout=0.5)
-            response.raise_for_status()
-            return bool(response.json().get("privacy_mode"))
+            from app.database.repositories import SettingsRepository
+            return SettingsRepository.get("privacy_mode", default="false") == "true"
         except Exception:
-            logger.warning("Privacy status unavailable; keeping camera off until the dashboard responds.")
-            return True
+            try:
+                response = requests.get(f"http://{self.api_host}/api/privacy/status", timeout=1.0)
+                if response.status_code == 200:
+                    return bool(response.json().get("privacy_mode"))
+            except Exception:
+                pass
+            return False
 
 
 def main():

@@ -216,6 +216,9 @@ def api_mirror_clothing_live():
 
     user_id = request.form.get("userId") or request.args.get("userId") or SettingsRepository.get("active_user", default="guest")
 
+    if request.form.get("is_new_presence") == "1":
+        _session_style_check_pending[user_id] = True
+
     image_file = request.files.get("image") or request.files.get("image_top")
     img_top_bytes = image_file.read() if image_file else None
     if img_top_bytes:
@@ -269,44 +272,62 @@ def api_mirror_clothing_live():
     detected_name = assessment.get("detected", {}).get("name", "outfit")
     privacy_mode = SettingsRepository.get("privacy_mode", default="false") == "true"
     auto_speak = SettingsRepository.get("auto_stylist_speak", default="true") == "true"
+    is_new = request.form.get("is_new_presence") == "1"
     is_pending = _session_style_check_pending.get(user_id, False) or (user_id not in _user_style_check_spoken)
     time_since_last = now - _user_style_check_spoken.get(user_id, 0.0)
 
+    cooldown = 8.0 if is_new else (35.0 if user_id == "guest" else 90.0)
+    is_actively_speaking = _voice_state.get("state") == "speaking" and not _voice_state.get("text", "").startswith("Active Profile")
     if (
         not privacy_mode
         and auto_speak
         and is_pending
-        and time_since_last >= 90.0
+        and time_since_last >= cooldown
         and detected_name not in {"Clothing unclear", "Clothing not detected", "Detection uncertain"}
-        and _voice_state.get("state") != "speaking"
+        and not is_actively_speaking
     ):
-        advice_text = assessment.get("advice")
-        if advice_text:
-            _session_style_check_pending[user_id] = False
-            _user_style_check_spoken[user_id] = now
-            _last_spoken_stylist_outfit[user_id] = detected_name
-            _last_stylist_speak_time[user_id] = now
-            user_obj = UserRepository.get(user_id) or {}
-            user_display = "there" if user_id == "guest" else user_obj.get("name", user_id.replace("_", " ").title())
-            spoken_script = f"Hello {user_display}! Direct style check: {detected_name}. {advice_text}"
-            logger.info(f"📢 Speaking one-time direct style check for {user_id}: {spoken_script}")
+        _session_style_check_pending[user_id] = False
+        _user_style_check_spoken[user_id] = now
+        _last_spoken_stylist_outfit[user_id] = detected_name
+        _last_stylist_speak_time[user_id] = now
+        user_obj = UserRepository.get(user_id) or {}
 
-            def on_start(t):
-                _voice_state["state"] = "speaking"
-                _voice_state["text"] = "Live Stylist Advice"
-                _voice_state["reply"] = t
+        garment = detected_name.strip()
+        lower_g = garment.lower()
+        if lower_g.endswith("s") and not lower_g.endswith("ss") and not lower_g.endswith("is"):
+            clothing_phrase = garment
+        elif lower_g and lower_g[0] in "aeiou":
+            clothing_phrase = f"an {garment}"
+        else:
+            clothing_phrase = f"a {garment}"
 
-            def on_finish():
-                _voice_state["state"] = "idle"
-                _voice_state["text"] = ""
-                _voice_state["reply"] = ""
+        advice_text = assessment.get("advice") or ""
+        advice_suffix = f" {advice_text}" if advice_text else ""
 
-            VoiceConciergeService.play_on_mirror_async(
-                spoken_script,
-                user_id=user_id,
-                on_start=on_start,
-                on_finish=on_finish,
-            )
+        if user_id == "guest":
+            spoken_script = f"Welcome to AAINA! I see you are wearing {clothing_phrase}.{advice_suffix}"
+        else:
+            user_display = user_obj.get("name", user_id.replace("_", " ").title())
+            spoken_script = f"Welcome to AAINA, {user_display}! I see you are wearing {clothing_phrase}.{advice_suffix}"
+
+        logger.info(f"📢 Speaking one-time direct style check for {user_id}: {spoken_script}")
+
+        def on_start(t):
+            _voice_state["state"] = "speaking"
+            _voice_state["text"] = "Live Stylist Advice"
+            _voice_state["reply"] = t
+
+        def on_finish():
+            _voice_state["state"] = "idle"
+            _voice_state["text"] = ""
+            _voice_state["reply"] = ""
+
+        VoiceConciergeService.play_on_mirror_async(
+            spoken_script,
+            user_id=user_id,
+            on_start=on_start,
+            on_finish=on_finish,
+        )
 
     return jsonify({
         "status": "ok",

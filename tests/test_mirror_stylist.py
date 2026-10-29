@@ -230,6 +230,44 @@ class TestMirrorStylist(unittest.TestCase):
         self.assertIn("wearing your White Shirt", result["voice_summary"])
         self.assertNotIn("with", result["voice_summary"])
 
+    def test_is_standing_and_facing_camera(self):
+        import numpy as np
+        from face_engine.face_service import is_standing_and_facing_camera
+
+        frame_w, frame_h = 640, 480
+
+        # 1. Normal frontal standing face
+        # x, y, w, h, rex, rey, lex, ley, nx, ny, rmx, rmy, lmx, lmy
+        frontal_face = np.array([
+            270.0, 120.0, 100.0, 100.0,
+            290.0, 150.0, 350.0, 150.0,
+            320.0, 175.0,
+            300.0, 200.0, 340.0, 200.0,
+            0.99
+        ])
+        self.assertTrue(is_standing_and_facing_camera(frontal_face, frame_w, frame_h))
+
+        # 2. Turned away / sideways (yaw off)
+        profile_face = frontal_face.copy()
+        profile_face[8] = 285.0  # nose too close to right eye
+        self.assertFalse(is_standing_and_facing_camera(profile_face, frame_w, frame_h))
+
+        # 3. Looking down at phone/floor (pitch off: nose below mouth)
+        looking_down_face = frontal_face.copy()
+        looking_down_face[9] = 210.0  # nose below mouth
+        self.assertFalse(is_standing_and_facing_camera(looking_down_face, frame_w, frame_h))
+
+        # 4. Too far in background (tiny face)
+        tiny_face = frontal_face.copy()
+        tiny_face[2] = 20.0  # width 20px < min_face_size (38.4px)
+        tiny_face[3] = 20.0
+        self.assertFalse(is_standing_and_facing_camera(tiny_face, frame_w, frame_h))
+
+        # 5. At extreme edge of frame
+        edge_face = frontal_face.copy()
+        edge_face[0] = 5.0  # cx = 55 < 64 (10% of 640)
+        self.assertFalse(is_standing_and_facing_camera(edge_face, frame_w, frame_h))
+
 
 if __name__ == "__main__":
     unittest.main()
